@@ -654,7 +654,7 @@ camposPrecos.innerHTML = Object.entries(TIPOS_PRECO).map(([cat, tipo]) => `
             ${ROTULOS_RENDIMENTO[cat] ? `<div class="field"><label class="lbl" for="rendimento-${cat}">${ROTULOS_RENDIMENTO[cat]} <span class="opc">(opcional)</span></label>
                 <input id="rendimento-${cat}" inputmode="decimal" placeholder="Ex.: ${cat === "massa" ? "0,5" : "10"}"></div>` : ""}
         </div>
-        <a class="btn-ghost" href="precos.html?categoria=${encodeURIComponent(cat)}" target="_blank" rel="noopener">Pesquisar ${NOMEMAT[cat]} ↗</a>
+        <a class="btn-ghost" href="precos.html?categoria=${encodeURIComponent(cat)}">Pesquisar ${NOMEMAT[cat]} ↗</a>
     </fieldset>`).join("");
 
 function mostrarPrecos() {
@@ -1026,7 +1026,7 @@ function renderResultado() {
     const recComodo = recomendarProfissionais(pedidoComodo);
     const topComodo = recComodo.resultados.slice(0,3);
     const proCard = `<div class="card"><div class="row between" style="margin-bottom:14px"><div><h2>Profissionais recomendados para sua obra</h2><p class="muted small">Sugestões baseadas nas informações cadastradas para ${esc(c.servicos.map(s=>SERVNOME[s]).join(", "))}. Confirme qualificações e disponibilidade antes de contratar.</p></div><div class="row"><button class="btn btn-sec" type="button" id="b-ver-reco-pro">Ver recomendações completas</button><button class="btn-ghost" type="button" data-go="profissionais">Abrir profissionais</button></div></div>${topComodo.length?renderRecoCardsCompactos(topComodo,pedidoComodo):`<div class="warn-box">Ainda não há profissionais compatíveis cadastrados para esta necessidade. Você pode cadastrar profissionais ou usar "Pensando em algo mais?" para organizar sua solicitação.</div>`}</div>`;
-    el.innerHTML = `${sug?opc:`${lista}${kpi}<div class="card"><h2>Consultar preços na internet</h2><p class="muted">${notaPrecos} Confira embalagem, rendimento e frete antes da compra.</p><div class="row">${R.itens.map(i=>`<a class="btn btn-sec" href="precos.html?categoria=${encodeURIComponent(i.cat)}" target="_blank" rel="noopener">Pesquisar ${esc(NOMEMAT[i.cat])} ↗</a>`).join('')}</div></div>`}${proCard}
+    el.innerHTML = `${sug?opc:`${lista}${kpi}<div class="card"><h2>Consultar preços na internet</h2><p class="muted">${notaPrecos} Confira embalagem, rendimento e frete antes da compra.</p><div class="row">${R.itens.map(i=>`<a class="btn btn-sec" href="precos.html?categoria=${encodeURIComponent(i.cat)}">Pesquisar ${esc(NOMEMAT[i.cat])} ↗</a>`).join('')}</div></div>`}${proCard}
  <div class="actions" style="border:0;margin-top:0;padding-top:0">${sug?`<button class="btn btn-sec" type="button" id="b-volta">Voltar ao resultado</button><button class="btn btn-primary" type="button" id="b-salvar">Próximo: salvar no orçamento</button>`:`<div class="row"><button class="btn btn-sec" type="button" id="b-voltar-detalhes">← Voltar aos detalhes</button><button class="btn btn-sec" type="button" id="b-editar">Editar medidas</button><button class="btn-ghost" type="button" id="b-concluir">${c.concluido?"✓ Cômodo concluído":"Concluir este cômodo"}</button></div><button class="btn btn-primary" type="button" id="b-sug">Próximo: ver opções mais baratas</button>`}</div>`;
     if (sug) {
         if (!consultasOfertas.has(c)) consultasOfertas.set(c, new Map());
