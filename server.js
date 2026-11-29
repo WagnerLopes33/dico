@@ -23,6 +23,8 @@ function searchText(value) {
 
 const unrelated = /\b(?:remedios?|medicamentos?|farmacia|paracetamol|dipirona|ibuprofeno|amoxicilina|capsulas?|comprimidos?|celulares?|smartphones?|notebooks?|tenis|brinquedos?)\b/;
 const accessories = /\b(?:aplicador(?:es)?|espacador(?:es)?|nivelador(?:es)?|desempenadeiras?|espatulas?|trinchas?|pinceis|pincel|(?:rolos?|bandejas?) (?:de|para) (?:pintura|tinta)|cortador(?:es)?|discos? (?:diamantados?|de corte)|lixas?|serras?|furadeiras?|brocas?|estiletes?|removedor(?:es)?|limpador(?:es)?|amostras?|cola para rodape|cantoneiras?|clips?|clipes?)\b/;
+const termosNegativosTinta = '-guache -artesanato -aquarela -"para tecido" -"pintura a dedo"';
+const tintaForaDaObra = /\b(?:guaches?|artesanatos?|aquarelas?|escolar(?:es)?|para tecidos?|pintura a dedo|(?:de|para) impressoras?)\b/;
 const tiposTinta = [
   [/^acrilica\b/, /\bacrilic[ao]s?\b/],
   [/^(?:latex )?pva\b/, /\bpva\b/],
@@ -91,7 +93,10 @@ function createServer({
       if (!key) {
         offers = [79.9, 99.9, 129.9].map((price, i) => ({ title: `${q} — exemplo fictício`, store: `Loja demonstrativa ${i + 1}`, price, link: null, delivery: 'Frete não incluído' }));
       } else {
-        const params = new URLSearchParams({ engine: 'google_shopping', q, gl: 'br', hl: 'pt', google_domain: 'google.com.br', api_key: key });
+        const busca = categoria === 'tinta'
+          ? `${detail ? q : 'Tinta para construção'} ${termosNegativosTinta}`
+          : q;
+        const params = new URLSearchParams({ engine: 'google_shopping', q: busca, gl: 'br', hl: 'pt', google_domain: 'google.com.br', api_key: key });
         const response = await fetcher(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(20000) });
         if (!response.ok) return json(502, { error: 'Não foi possível consultar o fornecedor. Confira a chave e a cota da API no servidor.' });
         const data = await response.json();
@@ -99,7 +104,9 @@ function createServer({
         const tipoTinta = categoria === 'tinta' ? tiposTinta.find(([termo]) => termo.test(searchText(detail)))?.[1] : null;
         const matching = (data.shopping_results || []).filter(item => {
           const title = searchText(String(item.title || ''));
-          return category.title.test(title) && (!tipoTinta || tipoTinta.test(title)) && !unrelated.test(title) && !accessories.test(title);
+          return category.title.test(title) && (!tipoTinta || tipoTinta.test(title)) &&
+            !unrelated.test(title) && !accessories.test(title) &&
+            (categoria !== 'tinta' || !tintaForaDaObra.test(title));
         });
         offers = normalize(matching).slice(0, 40);
       }

@@ -141,6 +141,25 @@ test('ofertas preservam origem e são filtradas pela categoria e pelo tipo de pr
   assert.equal(data.source, 'SerpApi / Google Shopping');
 });
 
+test('a busca de tinta prioriza produtos de obra e filtra anúncios fora da categoria', async t => {
+  const produto = { source: 'Loja', extracted_price: 80, product_link: 'https://example.com' };
+  const tintasDeObra = ['Tinta Acrílica Fosca para Parede 18 L', 'Esmalte Sintético 900 mL', 'Tinta Epóxi para Piso'];
+  const outrasTintas = [
+    'Tinta Guache 250 mL', 'Tinta Acrílica para Artesanato 60 mL', 'Tinta Aquarela',
+    'Tintas Escolares', 'Tinta para Tecidos', 'Tinta para Pintura a Dedo', 'Tinta para Impressora',
+  ];
+  const base = await running(t, { key: 'chave', fetcher: async url => {
+    assert.equal(new URL(url).searchParams.get('q'), 'Tinta para construção -guache -artesanato -aquarela -"para tecido" -"pintura a dedo"');
+    return { ok: true, json: async () => ({
+      shopping_results: [...outrasTintas, ...tintasDeObra].map(title => ({ ...produto, title })),
+    }) };
+  } });
+  const response = await fetch(`${base}/api/precos?categoria=tinta`);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(data.offers.map(o => o.title), tintasDeObra);
+});
+
 test('a busca de tinta aceita títulos que colocam o acabamento antes do tipo de tinta', async t => {
   const produto = { source: 'Loja', extracted_price: 80, product_link: 'https://example.com' };
   const base = await running(t, { key: 'chave', fetcher: async () => ({
@@ -148,6 +167,7 @@ test('a busca de tinta aceita títulos que colocam o acabamento antes do tipo de
     json: async () => ({ shopping_results: [
       { ...produto, title: 'Tinta Fosca Acrílica Branco Neve 18 L' },
       { ...produto, title: 'Tinta Fosca Esmalte Branco Neve 18 L' },
+      { ...produto, title: 'Tinta Acrílica Fosca para Artesanato Branco Neve 60 mL' },
     ] }),
   }) });
   const params = new URLSearchParams({ categoria: 'tinta', detalhes: 'Acrílica Fosco Branco Neve 18 L' });
@@ -160,7 +180,7 @@ test('a busca de tinta aceita títulos que colocam o acabamento antes do tipo de
 test('a categoria tinta aceita busca por PVA sem retornar tinta acrílica', async t => {
   const produto = { source: 'Loja', extracted_price: 80, product_link: 'https://example.com' };
   const base = await running(t, { key: 'chave', fetcher: async url => {
-    assert.equal(new URL(url).searchParams.get('q'), 'Tinta Látex PVA branco neve 18 L');
+    assert.equal(new URL(url).searchParams.get('q'), 'Tinta Látex PVA branco neve 18 L -guache -artesanato -aquarela -"para tecido" -"pintura a dedo"');
     return { ok: true, json: async () => ({ shopping_results: [
       { ...produto, title: 'Latex PVA Branco Neve 18L Clássica Suvinil' },
       { ...produto, title: 'Tinta Acrílica Fosca Branco Neve 18 L' },
