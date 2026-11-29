@@ -119,7 +119,7 @@ function createServer({
 
 module.exports = { createServer, normalize };
 
-async function start() {
+async function start({ migrateLegacy = false } = {}) {
   // Carrega apenas as configurações da aplicação, preservando o ambiente existente.
   for (const file of ['.env.local', '.env']) {
     try {
@@ -136,7 +136,19 @@ async function start() {
       if (error.code !== 'ENOENT') throw error;
     }
   }
-  const accountStore = openAccountStore();
+  const accountStore = openAccountStore({ migrateLegacy });
+  if (migrateLegacy) {
+    if (!accountStore.initialize) {
+      throw Object.assign(new Error('Configure DATABASE_URL para executar a migração.'), { code: 'DICO_DATABASE_URL_REQUIRED' });
+    }
+    try {
+      await accountStore.initialize();
+      console.log('Migração das tabelas do Dico concluída.');
+    } finally {
+      await accountStore.close();
+    }
+    return;
+  }
   if (accountStore.initialize) {
     await accountStore.initialize();
     console.log('Postgres conectado.');
@@ -148,7 +160,10 @@ async function start() {
 }
 
 if (require.main === module) {
-  start().catch(error => {
+  start({ migrateLegacy: process.argv.includes('--migrate-accounts') }).catch(error => {
+    if (error.code === 'DICO_LEGACY_MIGRATION_REQUIRED' || error.code === 'DICO_DATABASE_URL_REQUIRED') {
+      console.error(error.message);
+    }
     console.error('Falha ao iniciar o servidor:', error.code || error.name);
     process.exitCode = 1;
   });

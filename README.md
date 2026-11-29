@@ -4,7 +4,9 @@
 
 Em **Minha conta**, crie um perfil de cliente ou profissional. Para testar o fluxo completo, use dois perfis de navegador e crie uma conta em cada um. No perfil de cliente, crie uma obra e use **Vincular profissional** para enviar o convite. No painel profissional, aceite. Quando o serviço terminar, finalize o projeto no painel do cliente. Cada participante poderá enviar uma avaliação de 1 a 5 estrelas.
 
-O planejamento da obra e os gastos ficam no navegador. Quando `DATABASE_URL` está configurada, o servidor usa o Postgres para salvar contas, sessões, vínculos e avaliações. Sem `DATABASE_URL`, o servidor usa `.dico/dados.json` ou o arquivo indicado por `DICO_DATA_FILE` e requer uma única instância.
+O planejamento da obra e os gastos ficam no navegador. Quando `DATABASE_URL` está configurada, o servidor salva contas, perfis profissionais, vínculos, avaliações e sessões nas tabelas `dico_accounts`, `dico_professional_profiles`, `dico_projects`, `dico_reviews` e `dico_sessions`. Sem `DATABASE_URL`, o servidor usa `.dico/dados.json` ou o arquivo indicado por `DICO_DATA_FILE` e requer uma única instância.
+
+Para atualizar um banco que ainda usa `dico_account_state`, coordene a migração com a publicação da versão nova. Execute `npm run db:migrate` com as URLs do banco de destino configuradas. O comando copia os registros em uma transação e deixa a tabela antiga disponível para consulta. Após a migração, a versão anterior perde acesso de escrita à tabela antiga. Publique a versão nova na mesma janela de manutenção. Em um banco novo, `npm start` cria as tabelas automaticamente.
 
 Para transferir os registros de um arquivo local, defina `DICO_IMPORT_LOCAL_DATA=true` no ambiente do processo durante uma única execução de `npm start`. A importação requer um banco ainda sem registros. Em seguida, remova a variável e reinicie o servidor.
 

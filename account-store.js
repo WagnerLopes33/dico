@@ -1,5 +1,6 @@
 const { mkdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
+const { postgresAccountStore } = require('./postgres-account-store');
 
 const emptyData = () => ({ accounts: [], projects: [], reviews: [], sessions: [] });
 
@@ -15,121 +16,88 @@ function readFile(file) {
 function fileStore(file) {
   let data;
   const read = () => data ??= readFile(file);
+  function change(update) {
+    const next = structuredClone(read());
+    const result = update(next);
+    if (result === false) return false;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
+    renameSync(file + '.tmp', file);
+    data = next;
+    return result;
+  }
+  function stats(id) {
+    const reviews = read().reviews.filter(review => review.target === id);
+    const total = reviews.length;
+    return { total, media: total ? reviews.reduce((sum, review) => sum + review.nota, 0) / total : null };
+  }
   return {
-    read,
-    change(update) {
-      const next = structuredClone(read());
-      const result = update(next);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
-      renameSync(file + '.tmp', file);
-      data = next;
-      return result;
-    },
-  };
-}
-
-function postgresStore(connectionString, migrationUrl, importFile) {
-  const { Pool } = require('pg');
-  function createPool(value, allowExitOnIdle = false) {
-    const url = new URL(value);
-    if (url.searchParams.get('sslmode') === 'require' && url.searchParams.get('uselibpqcompat') !== 'true') {
-      url.searchParams.set('sslmode', 'verify-full');
-    }
-    return new Pool({
-      connectionString: url.href, connectionTimeoutMillis: 10000, enableChannelBinding: true, allowExitOnIdle,
-    });
-  }
-  const pool = createPool(connectionString, true);
-  pool.on('error', error => console.error('Falha na conexão ociosa com o Postgres:', error.code || error.name));
-
-  async function transaction(run, connectionPool = pool) {
-    const client = await connectionPool.connect();
-    let discard;
-    try {
-      await client.query('BEGIN');
-      const result = await run(client);
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        discard = rollbackError;
-      }
-      throw error;
-    } finally {
-      client.release(discard);
-    }
-  }
-
-  let ready;
-  async function prepareSchema() {
-    const migrations = migrationUrl && migrationUrl !== connectionString
-      ? createPool(migrationUrl)
-      : pool;
-    try {
-      await transaction(async client => {
-        await client.query("SELECT pg_advisory_xact_lock(hashtext('dico_account_state'))");
-        await client.query(`
-          CREATE TABLE IF NOT EXISTS dico_account_state (
-            id integer PRIMARY KEY CHECK (id = 1),
-            data jsonb NOT NULL
-          )
-        `);
-        await client.query('INSERT INTO dico_account_state (id, data) VALUES (1, $1) ON CONFLICT (id) DO NOTHING', [emptyData()]);
-        if (!importFile) return;
-
-        const { rows } = await client.query('SELECT data FROM dico_account_state WHERE id = 1 FOR UPDATE');
-        if (Object.keys(emptyData()).some(key => rows[0].data[key].length > 0)) {
-          throw Object.assign(new Error('O Postgres já contém registros.'), { code: 'DICO_IMPORT_TARGET_NOT_EMPTY' });
+    createSession(session, now, account) {
+      return change(next => {
+        if (account) {
+          if (next.accounts.some(item => item.email === account.email)) return false;
+          next.accounts.push(account);
         }
-        const data = JSON.parse(readFileSync(importFile, 'utf8'));
-        if (!Object.keys(emptyData()).every(key => Array.isArray(data?.[key]))) {
-          throw Object.assign(new Error('O arquivo de dados do Dico tem formato inválido.'), { code: 'DICO_IMPORT_INVALID_DATA' });
-        }
-        await client.query('UPDATE dico_account_state SET data = $1 WHERE id = 1', [data]);
-      }, migrations);
-      await pool.query('SELECT 1 FROM dico_account_state WHERE id = 1');
-    } finally {
-      if (migrations !== pool) await migrations.end();
-    }
-  }
-
-  function initialize() {
-    ready ??= prepareSchema().catch(error => {
-      ready = undefined;
-      throw error;
-    });
-    return ready;
-  }
-
-  return {
-    initialize,
-    async read() {
-      await initialize();
-      const { rows } = await pool.query('SELECT data FROM dico_account_state WHERE id = 1');
-      return rows[0].data;
-    },
-    async change(update) {
-      await initialize();
-      return transaction(async client => {
-        const { rows } = await client.query('SELECT data FROM dico_account_state WHERE id = 1 FOR UPDATE');
-        const data = rows[0].data;
-        const result = update(data);
-        await client.query('UPDATE dico_account_state SET data = $1 WHERE id = 1', [data]);
-        return result;
+        next.sessions = next.sessions.filter(item => item.expires > now);
+        next.sessions.push(session);
+        return true;
       });
     },
-    close: () => pool.end(),
+    findLogin: (email, tipo) => read().accounts.find(account => account.email === email && account.tipo === tipo),
+    findSessionAccount(hash, now) {
+      const session = read().sessions.find(item => item.hash === hash && item.expires > now);
+      return session && read().accounts.find(account => account.id === session.user);
+    },
+    listProfessionals: () => read().accounts.filter(account => account.tipo === 'profissional')
+      .map(account => ({ ...account, avaliacao: stats(account.id) })),
+    reviewsReceived: id => read().reviews.filter(review => review.target === id).map(review => ({
+      nome: read().projects.find(project => project.id === review.project).nome,
+      nota: review.nota,
+      comentario: review.comentario,
+    })),
+    updateProfile(id, perfil) {
+      return change(next => {
+        const account = next.accounts.find(item => item.id === id);
+        account.perfil = { ...account.perfil, ...perfil };
+      });
+    },
+    deleteSession: hash => change(next => { next.sessions = next.sessions.filter(item => item.hash !== hash); }),
+    listProjects: id => read().projects.filter(project => [project.cliente, project.profissional].includes(id)).map(project => {
+      const { id: otherId, nome, tipo } = read().accounts.find(account =>
+        account.id === (project.cliente === id ? project.profissional : project.cliente));
+      return {
+        id: project.id, nome: project.nome, estado: project.estado,
+        participante: { id: otherId, nome, tipo }, avaliacao: stats(otherId),
+        enviada: read().reviews.find(review => review.project === project.id && review.author === id)?.nota ?? null,
+      };
+    }),
+    isProfessional: id => read().accounts.some(account => account.id === id && account.tipo === 'profissional'),
+    createProject(project) {
+      return change(next => {
+        if (next.projects.some(item => item.cliente === project.cliente &&
+          item.obra === project.obra && item.profissional === project.profissional)) return false;
+        next.projects.push(project);
+        return true;
+      });
+    },
+    changeProject(id, user, update) {
+      return change(next => {
+        const project = next.projects.find(item => item.id === id && [item.cliente, item.profissional].includes(user));
+        const reviewed = next.reviews.some(item => item.project === id && item.author === user);
+        const result = update(project, reviewed);
+        if (result.review) next.reviews.push(result.review);
+        else project.estado = result.state;
+        return result.status;
+      });
+    },
   };
 }
 
-function openAccountStore({ dataFile } = {}) {
+function openAccountStore({ dataFile, migrateLegacy = false } = {}) {
   const file = dataFile || process.env.DICO_DATA_FILE || join(__dirname, '.dico', 'dados.json');
   const url = !dataFile && process.env.DATABASE_URL;
-  const importFile = process.env.DICO_IMPORT_LOCAL_DATA === 'true' ? file : undefined;
-  return url ? postgresStore(url, process.env.DATABASE_URL_UNPOOLED, importFile) : fileStore(file);
+  const importFile = !migrateLegacy && process.env.DICO_IMPORT_LOCAL_DATA === 'true' ? file : undefined;
+  return url ? postgresAccountStore(url, process.env.DATABASE_URL_UNPOOLED, { importFile, migrateLegacy }) : fileStore(file);
 }
 
 module.exports = { openAccountStore };

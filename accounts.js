@@ -7,6 +7,7 @@ const digest = token => createHash('sha256').update(token).digest('hex');
 const publicAccount = ({ id, nome, tipo }) => ({ id, nome, tipo });
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const emailOf = value => clean(value).toLowerCase();
+const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
 
 function validProfile({ regiao, servicos, whatsapp, sobre } = {}) {
   const phone = clean(whatsapp).replace(/\D/g, '');
@@ -27,22 +28,16 @@ class AccountError extends Error {
   }
 }
 
-function mountAccounts(app, { read, change }) {
+function mountAccounts(app, store) {
   const highlights = new Map(Object.entries(JSON.parse(process.env.DICO_DESTAQUES || '{}')));
   function fail(res, status, erro) { return res.status(status).json({ erro }); }
   async function setSession(res, account, register = false) {
     const token = randomBytes(32).toString('hex');
     const now = Date.now();
-    await change(next => {
-      if (register) {
-        if (next.accounts.some(item => item.email === account.email)) {
-          throw new AccountError(409, 'Este e-mail já está cadastrado.');
-        }
-        next.accounts.push(account);
-      }
-      next.sessions = next.sessions.filter(session => session.expires > now);
-      next.sessions.push({ hash: digest(token), user: account.id, expires: now + lifetime });
-    });
+    const session = { hash: digest(token), user: account.id, expires: now + lifetime };
+    if (!await store.createSession(session, now, register ? account : undefined)) {
+      return fail(res, 409, 'Este e-mail já está cadastrado.');
+    }
     res.cookie('dico_session', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: lifetime });
     res.json({ conta: publicAccount(account) });
   }
@@ -50,10 +45,6 @@ function mountAccounts(app, { read, change }) {
     const token = req.headers.cookie?.match(/(?:^|;\s*)dico_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     return token && digest(token);
   };
-  function stats(data, id) {
-    const reviews = data.reviews.filter(review => review.target === id);
-    return { total: reviews.length, media: reviews.length ? reviews.reduce((sum, review) => sum + review.nota, 0) / reviews.length : null };
-  }
   function professionalProfile(account) {
     return { regiao: '', servicos: [], whatsapp: '', ...account.perfil };
   }
@@ -85,98 +76,76 @@ function mountAccounts(app, { read, change }) {
   app.post('/api/dico/login', async (req, res) => {
     const { email, senha, tipo } = req.body || {};
     if (typeof senha !== 'string' || senha.length > 128) return fail(res, 400, 'Confira os dados da conta.');
-    const account = (await read()).accounts.find(item => item.email === emailOf(email) && item.tipo === tipo);
+    const account = ['cliente', 'profissional'].includes(tipo) && await store.findLogin(emailOf(email), tipo);
     const hash = await derive(senha, account?.salt || 'dico-login', 64);
     if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, 'hex'))) return fail(res, 401, 'E-mail, senha ou perfil incorreto.');
     await setSession(res, account);
   });
   app.get('/api/dico/profissionais', async (req, res) => {
-    const data = await read();
-    res.json(data.accounts.filter(account => account.tipo === 'profissional').map(account => ({
+    const accounts = await store.listProfessionals();
+    res.json(accounts.map(account => ({
       ...publicAccount(account), ...professionalProfile(account),
-      avaliacao: stats(data, account.id), destaque: highlighted(account),
+      avaliacao: account.avaliacao, destaque: highlighted(account),
     })));
   });
   app.use('/api/dico', async (req, res, next) => {
     const hash = sessionHash(req);
     if (!hash) return fail(res, 401, 'Entre na sua conta para continuar.');
-    const data = await read();
-    const session = data.sessions.find(item => item.hash === hash && item.expires > Date.now());
-    req.account = session && data.accounts.find(account => account.id === session.user);
+    req.account = await store.findSessionAccount(hash, Date.now());
     if (!req.account) return fail(res, 401, 'Entre na sua conta para continuar.');
-    req.accountData = data;
     next();
   });
-  app.get('/api/dico/conta', (req, res) => {
+  app.get('/api/dico/conta', async (req, res) => {
     const id = req.account.id;
-    const data = req.accountData;
-    const recebidas = data.reviews.filter(review => review.target === id).map(review => ({
-      nome: data.projects.find(project => project.id === review.project).nome,
-      nota: review.nota,
-      comentario: review.comentario,
-    }));
+    const recebidas = await store.reviewsReceived(id);
+    const total = recebidas.length;
+    const media = total ? recebidas.reduce((sum, review) => sum + review.nota, 0) / total : null;
     const profile = req.account.tipo === 'profissional' ? {
       perfil: professionalProfile(req.account),
       destaque: highlighted(req.account),
       destaqueAte: highlighted(req.account) ? highlights.get(req.account.email) : null,
     } : {};
-    res.json({ conta: publicAccount(req.account), avaliacao: stats(data, id), recebidas, ...profile });
+    res.json({ conta: publicAccount(req.account), avaliacao: { total, media }, recebidas, ...profile });
   });
   app.post('/api/dico/perfil-profissional', async (req, res) => {
     if (req.account.tipo !== 'profissional') return fail(res, 403, 'Esta opção é exclusiva para profissionais.');
     const perfil = validProfile(req.body || {});
     if (!perfil) return fail(res, 400, profileError);
-    await change(next => {
-      const account = next.accounts.find(item => item.id === req.account.id);
-      account.perfil = { ...account.perfil, ...perfil };
-    });
+    await store.updateProfile(req.account.id, perfil);
     res.json({ perfil });
   });
   app.post('/api/dico/sair', async (req, res) => {
-    await change(next => { next.sessions = next.sessions.filter(item => item.hash !== sessionHash(req)); });
+    await store.deleteSession(sessionHash(req));
     res.clearCookie('dico_session', { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
     res.json({});
   });
-  app.get('/api/dico/projetos', (req, res) => {
-    const { id } = req.account;
-    const data = req.accountData;
-    res.json(data.projects.filter(project => [project.cliente, project.profissional].includes(id)).map(project => {
-      const other = data.accounts.find(account => account.id === (project.cliente === id ? project.profissional : project.cliente));
-      return {
-        id: project.id, nome: project.nome, estado: project.estado,
-        participante: publicAccount(other), avaliacao: stats(data, other.id),
-        enviada: data.reviews.find(review => review.project === project.id && review.author === id)?.nota ?? null,
-      };
-    }));
+  app.get('/api/dico/projetos', async (req, res) => {
+    res.json(await store.listProjects(req.account.id));
   });
   app.post('/api/dico/projetos', async (req, res) => {
     if (req.account.tipo !== 'cliente') return fail(res, 403, 'Somente clientes podem vincular um profissional.');
     const { profissional, nome, obra } = req.body || {};
     if (!clean(nome) || clean(nome).length > 120 || !clean(obra) || clean(obra).length > 100 ||
-        !req.accountData.accounts.some(account => account.id === profissional && account.tipo === 'profissional')) {
+        !isUuid(profissional) || !await store.isProfessional(profissional)) {
       return fail(res, 400, 'Escolha uma obra e um profissional com conta no Dico.');
     }
     const project = { id: randomUUID(), obra, nome: clean(nome), cliente: req.account.id, profissional, estado: 'pendente' };
-    await change(next => {
-      if (next.projects.some(item => item.cliente === project.cliente && item.obra === obra && item.profissional === profissional)) {
-        throw new AccountError(409, 'Este profissional já foi convidado para esta obra.');
-      }
-      next.projects.push(project);
-    });
+    if (!await store.createProject(project)) {
+      return fail(res, 409, 'Este profissional já foi convidado para esta obra.');
+    }
     res.status(201).json({ id: project.id });
   });
   app.post('/api/dico/projetos/:id/:acao', async (req, res) => {
     const user = req.account.id;
-    const status = await change(next => {
-      const project = next.projects.find(item => item.id === req.params.id && [item.cliente, item.profissional].includes(user));
+    if (!isUuid(req.params.id)) return fail(res, 404, 'Projeto não encontrado.');
+    const status = await store.changeProject(req.params.id, user, (project, alreadyReviewed) => {
       if (!project) throw new AccountError(404, 'Projeto não encontrado.');
       const { acao } = req.params;
       const states = { aceitar: 'andamento', recusar: 'recusado', finalizar: 'finalizado' };
       const allowed = (acao === 'aceitar' || acao === 'recusar') && user === project.profissional && project.estado === 'pendente'
         || acao === 'finalizar' && user === project.cliente && project.estado === 'andamento';
       if (allowed) {
-        project.estado = states[acao];
-        return 200;
+        return { state: states[acao], status: 200 };
       }
       if (acao !== 'avaliar' || project.estado !== 'finalizado') {
         throw new AccountError(409, 'Esta ação não está disponível para o projeto.');
@@ -185,12 +154,11 @@ function mountAccounts(app, { read, change }) {
       if (!Number.isInteger(nota) || nota < 1 || nota > 5 || clean(comentario).length > 500) {
         throw new AccountError(400, 'Informe uma nota de 1 a 5 e até 500 caracteres.');
       }
-      if (next.reviews.some(item => item.project === project.id && item.author === user)) {
+      if (alreadyReviewed) {
         throw new AccountError(409, 'Você já avaliou este projeto.');
       }
       const target = project.cliente === user ? project.profissional : project.cliente;
-      next.reviews.push({ project: project.id, author: user, target, nota, comentario: clean(comentario) });
-      return 201;
+      return { review: { project: project.id, author: user, target, nota, comentario: clean(comentario) }, status: 201 };
     });
     res.status(status).json({});
   });
