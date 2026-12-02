@@ -46,15 +46,24 @@ test('restringe o projeto aos participantes e libera as avaliações após a con
   assert.equal((await call('conta')).status, 401);
   const client = await register('Cliente', 'cliente');
   const perfil = { regiao: 'Zona Leste, São Paulo', servicos: ['pintura'], whatsapp: '11987654321', sobre: 'Atende aos sábados' };
+  const dadosProfissional = { nome: 'Pintor', tipo: 'profissional', email: 'Pintor@example.com', senha: 'senha-teste' };
+  assert.equal((await call('cadastro', dadosProfissional)).status, 400);
+  for (const whatsapp of [undefined, '', '123456789', 'ddd 11987654321']) {
+    assert.equal((await call('cadastro', { ...dadosProfissional, perfil: { ...perfil, whatsapp } })).status, 400);
+  }
   assert.equal((await call('cadastro', {
-    nome: 'Pintor', tipo: 'profissional', email: 'Pintor@example.com', senha: 'senha-teste', perfil: { ...perfil, servicos: [] },
+    ...dadosProfissional, perfil: { ...perfil, servicos: [] },
   })).status, 400);
   const professional = await register('Pintor', 'profissional', perfil);
   const published = await (await call('profissionais')).json();
   assert.equal(published[0].sobre, perfil.sobre);
   const stranger = await register('Outro', 'cliente');
   assert.equal((await call('perfil-profissional', perfil, client.cookie)).status, 403);
-  assert.equal((await call('perfil-profissional', { ...perfil, destaque: false }, professional.cookie)).status, 200);
+  assert.equal((await call('perfil-profissional', { ...perfil, whatsapp: '' }, professional.cookie)).status, 400);
+  assert.equal((await call('perfil-profissional', { ...perfil, whatsapp: '(11) 98765-4321', destaque: false }, professional.cookie)).status, 200);
+  const ownProfile = await (await call('conta', undefined, professional.cookie)).json();
+  assert.equal(ownProfile.conta.email, 'pintor@example.com');
+  assert.equal(ownProfile.perfil.whatsapp, perfil.whatsapp);
   assert.equal((await call('login', { email: 'Pintor@example.com', senha: 'senha-teste', tipo: 'cliente' })).status, 401);
   assert.equal((await call('login', { email: 'Pintor@example.com', senha: 'senha-teste', tipo: 'profissional' })).status, 200);
   const creation = await call('projetos', { obra: 'obra-1', nome: 'Reforma', profissional: professional.id }, client.cookie);

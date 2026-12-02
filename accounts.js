@@ -10,16 +10,17 @@ const emailOf = value => clean(value).toLowerCase();
 const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
 
 function validProfile({ regiao, servicos, whatsapp, sobre } = {}) {
-  const phone = clean(whatsapp).replace(/\D/g, '');
+  const contact = clean(whatsapp);
+  const phone = contact.replace(/\D/g, '');
   if (!clean(regiao) || clean(regiao).length > 100 ||
       !Array.isArray(servicos) || !servicos.length || servicos.length > 14 ||
       !servicos.every(item => typeof item === 'string' && /^[a-z_]{1,30}$/.test(item)) ||
-      (clean(whatsapp) && !/^\d{10,11}$/.test(phone)) || clean(sobre).length > 200) return null;
+      !/^[\d\s().-]+$/.test(contact) || !/^\d{10,11}$/.test(phone) || clean(sobre).length > 200) return null;
   return { regiao: clean(regiao), servicos: [...new Set(servicos)], whatsapp: phone,
     ...(sobre !== undefined && { sobre: clean(sobre) }) };
 }
 
-const profileError = 'Informe uma região, pelo menos um serviço e, se desejar, um WhatsApp com DDD e uma descrição de até 200 caracteres.';
+const profileError = 'Informe uma região, pelo menos um serviço e um WhatsApp válido com DDD. A descrição pode ter até 200 caracteres.';
 
 class AccountError extends Error {
   constructor(status, message) {
@@ -65,9 +66,9 @@ function mountAccounts(app, store) {
         typeof senha !== 'string' || senha.length < 8 || senha.length > 128) {
       return fail(res, 400, 'Confira o nome, o e-mail e a senha de 8 a 128 caracteres.');
     }
-    const profile = tipo === 'profissional' && perfil !== undefined;
-    const parsedProfile = profile && perfil && validProfile(perfil);
-    if (profile && !parsedProfile) return fail(res, 400, profileError);
+    const professional = tipo === 'profissional';
+    const parsedProfile = professional && validProfile(perfil || {});
+    if (professional && !parsedProfile) return fail(res, 400, profileError);
     const salt = randomBytes(16).toString('hex');
     const hash = (await derive(senha, salt, 64)).toString('hex');
     const account = { id: randomUUID(), nome: clean(nome), tipo, email: address, salt, hash, ...(parsedProfile && { perfil: parsedProfile }) };
@@ -97,15 +98,17 @@ function mountAccounts(app, store) {
   });
   app.get('/api/dico/conta', async (req, res) => {
     const id = req.account.id;
+    const professional = req.account.tipo === 'profissional';
     const recebidas = await store.reviewsReceived(id);
     const total = recebidas.length;
     const media = total ? recebidas.reduce((sum, review) => sum + review.nota, 0) / total : null;
-    const profile = req.account.tipo === 'profissional' ? {
+    const profile = professional ? {
       perfil: professionalProfile(req.account),
       destaque: highlighted(req.account),
       destaqueAte: highlighted(req.account) ? highlights.get(req.account.email) : null,
     } : {};
-    res.json({ conta: publicAccount(req.account), avaliacao: { total, media }, recebidas, ...profile });
+    const conta = { ...publicAccount(req.account), ...(professional && { email: req.account.email }) };
+    res.json({ conta, avaliacao: { total, media }, recebidas, ...profile });
   });
   app.post('/api/dico/perfil-profissional', async (req, res) => {
     if (req.account.tipo !== 'profissional') return fail(res, 403, 'Esta opção é exclusiva para profissionais.');

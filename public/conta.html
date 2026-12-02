@@ -74,7 +74,7 @@
                     <label class="field"><span class="lbl">Senha</span><input type="password" name="senha" required maxlength="128" autocomplete="current-password" placeholder="Sua senha"></label>
                 </fieldset>
                 <fieldset class="auth-fields" id="signup-profile" hidden disabled>
-                    <label class="field"><span class="lbl">WhatsApp com DDD <span class="opc">(opcional)</span></span><input name="telefone" type="tel" inputmode="tel" maxlength="20" placeholder="(11) 98765-4321"></label>
+                    <label class="field"><span class="lbl">Celular com WhatsApp e DDD</span><input name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="(11) 98765-4321" required></label>
                     <fieldset class="auth-roles"><legend class="lbl">Serviços que você faz</legend><div class="chips" id="signup-services"></div></fieldset>
                     <label class="field"><span class="lbl">Região de atendimento</span><input name="regiao" maxlength="100" required placeholder="Ex.: Zona Leste, São Paulo"></label>
                     <label class="field"><span class="lbl">Sobre você <span class="opc">(opcional)</span></span><input name="sobre" maxlength="200" placeholder="Ex.: 10 anos de experiência, atende aos sábados"></label>
@@ -153,6 +153,8 @@
                     <section class="card stack professional-profile-card">
                         <h3>Seu perfil</h3><p class="muted small">É assim que quem reforma vê você.</p>
                         <div id="professional-preview"></div>
+                        <p class="small profile-account-email"><strong>E-mail da conta (privado)</strong><br><span id="professional-email"></span></p>
+                        <p class="hint-err" id="professional-whatsapp-status" hidden>Cadastre um WhatsApp com DDD para completar seu perfil.</p>
                         <button type="button" class="btn btn-sec" id="edit-professional">Editar perfil</button>
                     </section>
                     <section class="auth-fee">
@@ -171,7 +173,8 @@
             <h2 id="profile-dialog-title">Editar perfil</h2>
             <label class="field">Região de atendimento<input name="regiao" maxlength="100" placeholder="Ex.: Zona Leste, São Paulo" required></label>
             <fieldset class="auth-roles"><legend class="lbl">Serviços que você presta</legend><div id="profile-services" class="chips"></div></fieldset>
-            <label class="field">WhatsApp público com DDD (opcional)<input name="whatsapp" type="tel" inputmode="tel" maxlength="20"></label>
+            <label class="field">Celular com WhatsApp e DDD (público)<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="(11) 98765-4321" required></label>
+            <label class="field">E-mail da conta (privado)<input id="profile-account-email" type="email" readonly></label>
             <label class="field">Sobre você (opcional)<input name="sobre" maxlength="200"></label>
             <p class="hint-err" id="profile-status" role="status"></p>
             <div class="row between"><button type="button" class="btn btn-sec" id="cancel-professional-edit">Cancelar</button><button class="btn btn-primary">Salvar perfil</button></div>

@@ -49,6 +49,10 @@ function authError(message = '', field) {
     }
 }
 
+function validWhatsApp(value) {
+    return typeof value === 'string' && /^[\d\s().-]+$/.test(value) && /^\d{10,11}$/.test(value.replace(/\D/g, ''));
+}
+
 function signupProfile() {
     return {
         regiao: authForm.elements.regiao.value.trim(),
@@ -118,7 +122,7 @@ function renderAuth() {
     $('#signup-notice').hidden = !notice;
     fields.ciente.disabled = !notice;
     fields.ciente.required = notice;
-    $('#signup-notice-text').textContent = pro ? 'Região, serviços e os dados opcionais do perfil serão públicos na rede de profissionais.'
+    $('#signup-notice-text').textContent = pro ? 'Região, serviços, WhatsApp e descrição ficam públicos na rede de profissionais. O e-mail da conta é privado.'
         : 'As obras e os gastos ficam neste navegador. Contas, convites e avaliações são salvos no servidor.';
     $('#signup-preview').hidden = step !== 3;
     if (step === 3) showSignupPreview();
@@ -250,6 +254,7 @@ function renderProfessionalProfile(perfil) {
     professionalProfile.elements.regiao.value = perfil.regiao;
     professionalProfile.elements.whatsapp.value = perfil.whatsapp;
     professionalProfile.elements.sobre.value = perfil.sobre || '';
+    $('#profile-account-email').value = account.email;
     $('#profile-services').replaceChildren(...SERVICOS_BUSCA.map(([id, name]) => {
         const label = element('label', '', 'chk');
         const input = document.createElement('input');
@@ -274,6 +279,7 @@ function renderProfessionalPreview(perfil, avaliacao) {
     tags.append(...services.map(([, name]) => element('span', name, 'tag')));
     preview.replaceChildren(identity, element('p', perfil.regiao || 'Região não informada', 'muted small'), tags);
     if (perfil.sobre) preview.append(element('p', perfil.sobre, 'small'));
+    if (validWhatsApp(perfil.whatsapp)) preview.append(element('p', 'WhatsApp: ' + perfil.whatsapp, 'muted small'));
 }
 
 function renderDashboardRating(prefix, avaliacao) {
@@ -292,6 +298,8 @@ function renderProfessionalDashboard({ conta, avaliacao, recebidas, perfil, dest
     $('#professional-highlight-expiry').textContent = destaqueAte ? 'Ativo até ' + new Date(destaqueAte).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '';
     currentProfessionalProfile = perfil;
     renderProfessionalPreview(perfil, avaliacao);
+    $('#professional-email').textContent = conta.email;
+    $('#professional-whatsapp-status').hidden = validWhatsApp(perfil.whatsapp);
     renderProjects([...projects].sort((a, b) => Number(b.estado === 'pendente') - Number(a.estado === 'pendente')), $('#professional-requests'));
     $('#professional-reviews').hidden = !recebidas.length;
     $('#professional-review-list').replaceChildren(...recebidas.map(review =>
@@ -371,6 +379,10 @@ for (const [id, name] of SERVICOS_BUSCA) {
 bindForm(professionalProfile, $('#profile-status'), async ({ regiao, whatsapp, sobre }) => {
     const servicos = new FormData(professionalProfile).getAll('servicos');
     if (!servicos.length) throw new Error('Selecione pelo menos um serviço.');
+    if (!validWhatsApp(whatsapp)) {
+        professionalProfile.elements.whatsapp.focus();
+        throw new Error('Informe um WhatsApp válido com DDD.');
+    }
     await api('perfil-profissional', { regiao, servicos, whatsapp, sobre });
     $('#profile-dialog').close();
     status.textContent = 'Perfil atualizado.';
@@ -401,7 +413,7 @@ authForm.addEventListener('submit', async event => {
         const profile = signupProfile();
         if (!profile.regiao) return authError('Informe sua região de atendimento.', fields.regiao);
         if (!profile.servicos.length) return authError('Selecione pelo menos um serviço.', authForm.querySelector('[name="signup-service"]'));
-        if (profile.whatsapp && !/^\d{10,11}$/.test(profile.whatsapp.replace(/\D/g, ''))) return authError('Informe um WhatsApp com DDD ou deixe o campo em branco.', fields.telefone);
+        if (!validWhatsApp(profile.whatsapp)) return authError('Informe um WhatsApp válido com DDD.', fields.telefone);
     }
     if (wizard && signupStep < 3) {
         signupStep++;
