@@ -695,8 +695,8 @@ const ROTULOS_RENDIMENTO = {
 };
 const camposPrecos = $("#d-precos-campos");
 camposPrecos.innerHTML = Object.entries(TIPOS_PRECO).map(([cat, tipo]) => `
-    <fieldset class="card" data-preco-material="${cat}">
-        <legend>${NOMEMAT[cat]}</legend>
+    <div class="card" role="group" aria-labelledby="material-preco-${cat}" data-preco-material="${cat}">
+        <h3 id="material-preco-${cat}">${NOMEMAT[cat]}</h3>
         <div class="fields">
             <div class="field"><label class="lbl" for="preco-${cat}">Preço por ${tipo} (R$)</label>
                 <input id="preco-${cat}" inputmode="decimal" placeholder="Ex.: 49,90"></div>
@@ -706,7 +706,7 @@ camposPrecos.innerHTML = Object.entries(TIPOS_PRECO).map(([cat, tipo]) => `
                 <input id="rendimento-${cat}" inputmode="decimal" placeholder="Ex.: ${cat === "massa" ? "0,5" : "10"}"></div>` : ""}
         </div>
         <a class="btn-ghost" href="precos.html?categoria=${encodeURIComponent(cat)}">Pesquisar ${NOMEMAT[cat]} ↗</a>
-    </fieldset>`).join("");
+    </div>`).join("");
 
 function mostrarPrecos() {
     const servicos = atual.rascunho.servicos;
@@ -1171,6 +1171,12 @@ function estadoBadge(o) {
 function renderGastos() {
     const o = obraAtual(), g = gasto(o), el = $("#v-gastos"), orc = o.orcamento, pct = orc ? g / orc: 0;
     const est = o.comodos.filter(c => c.salvo && c.resultado).reduce((s, c) => s + c.resultado.total, 0);
+    const statusConcluido = '<span class="badge b-ok" role="status">✓ Cômodo concluído</span>';
+    const acoesComodos = o.comodos.map(c => `<div>
+        <p><strong>${esc(c.nome)}</strong></p>
+        <div class="row">${c.concluido ? statusConcluido : `<button class="btn btn-sec btn-sm" type="button"
+            data-concluir-gastos="${esc(c.id)}" aria-label="Concluir este cômodo: ${esc(c.nome)}">Concluir este cômodo</button>`}</div>
+    </div>`).join("");
     el.innerHTML = `<div class="row between"><div><span class="eyebrow">Passo 7 de 7</span><h1>Meus gastos</h1><p class="muted">${esc(o.nome)}</p></div>${orc?estadoBadge(o):""}</div>
  <div class="kpi"><div class="hl"><span class="small">Já gasto</span><strong class="num">${brl(g)}</strong></div><div><span class="small muted">Orçamento</span><strong class="num">${orc?brl(orc):"—"}</strong></div><div><span class="small muted">Material estimado</span><strong class="num">${brl(est)}</strong></div></div>
  ${orc?`<div class="card stack" style="gap:10px"><div class="row between small"><span>Uso do orçamento</span><b class="num">${Math.round(pct*100)}%</b></div><div class="progress" role="img" aria-label="${Math.round(pct*100)}% do orçamento usado"><div style="width:${Math.min(100,pct*100)}%;background:${cor(pct)}"></div></div><p class="muted small">Avisamos ao chegar a 80% e ao passar do limite.</p></div>`:""}
@@ -1183,7 +1189,13 @@ function renderGastos() {
  <div class="field"><label class="lbl" for="g-cat" data-info="<b>Material</b> é o que você compra na loja. <b>Mão de obra</b> é o pagamento de pintor, pedreiro ou outro profissional.">Categoria</label><select id="g-cat"><option value="material">Material</option><option value="mao">Mão de obra</option></select></div>
  </div><p class="hint-err" id="e-compra" role="alert" style="margin-top:12px"></p>
  <div class="actions"><span></span><button class="btn btn-primary" type="button" data-submit>Registrar compra</button></div></form>
- <aside class="card stack" style="gap:12px"><h3>Próximos passos</h3><button class="btn btn-sec" type="button" id="b-outro">+ Adicionar outro cômodo</button><button class="btn btn-sec" type="button" id="b-export">Exportar resumo</button><button class="btn-ghost" type="button" data-go="obra" style="align-self:flex-start">Ver todos os cômodos</button></aside></div>
+ <aside class="card stack" style="gap:12px">
+    <h3>Próximos passos</h3>
+    ${acoesComodos}
+    <button class="btn btn-sec" type="button" id="b-outro">+ Adicionar outro cômodo</button>
+    <button class="btn btn-sec" type="button" id="b-export">Exportar resumo</button>
+    <button class="btn-ghost" type="button" data-go="obra" style="align-self:flex-start">Ver todos os cômodos</button>
+ </aside></div>
  ${matTabela(o)}
  <div class="card"><div class="card-head" style="margin-bottom:6px"><h2>Outras compras e serviços</h2></div>${o.compras.length?`<div class="tbl"><table class="lst"><thead><tr><th>Data</th><th>Item</th><th>Loja</th><th>Categoria</th><th style="text-align:right">Valor</th><th><span style="position:absolute;left:-9999px">Ações</span></th></tr></thead><tbody>
  ${o.compras.map((x,i)=>`<tr><td class="num">${new Date(x.data+"T12:00").toLocaleDateString("pt-BR")}</td><td style="font-weight:600">${esc(x.item)}</td><td class="muted">${esc(x.loja||"—")}</td><td><span class="badge b-neu">${x.cat==="mao"?"Mão de obra":"Material"}</span></td><td class="num" style="text-align:right;font-weight:700">${brl(x.valor)}</td><td style="text-align:right"><button class="btn-ghost" type="button" data-del="${i}" aria-label="Excluir ${esc(x.item)}">Excluir</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">Nenhuma compra ainda. Registre a primeira acima.</p>`}</div>`;
@@ -1220,6 +1232,13 @@ function renderGastos() {
         renderGastos();
         montarInfos();
         toast("Compra excluída.")
+    });
+    el.querySelectorAll("[data-concluir-gastos]").forEach(botao => {
+        botao.onclick = () => {
+            const comodo = o.comodos.find(c => c.id === botao.dataset.concluirGastos);
+            if (!comodo || comodo.concluido) return;
+            concluir(comodo, () => { botao.outerHTML = statusConcluido; });
+        };
     });
     $("#b-outro").onclick = novoComodo;
     $("#b-export").onclick =() => exportar(o);
@@ -1836,7 +1855,7 @@ if (btnProC1) btnProC1.onclick = () => {
 };
 
 /* ================= CONCLUIR CÔMODO ================= */
-function concluir(c) {
+function concluir(c, aposConcluir) {
     dialogo(`<h2>Concluir ${esc(c.nome)}</h2><p class="muted">Sobrou material?</p>
  <div class="opts" style="grid-template-columns:1fr 1fr"><label class="opt-card"><input type="radio" name="sobra" value="nao" checked><span class="face"><span class="ck"></span><span class="t">Não sobrou</span></span></label><label class="opt-card"><input type="radio" name="sobra" value="sim"><span class="face"><span class="ck"></span><span class="t">Sobrou um pouco</span></span></label></div>
  <div class="field" id="sobra-wrap" hidden><label class="lbl" for="sobra-txt">O que sobrou?</label><input id="sobra-txt" placeholder="Ex.: meio galão de tinta"></div>
@@ -1847,6 +1866,7 @@ function concluir(c) {
         c.concluido = true;
         c.sobra = s ?($("#sobra-txt").value.trim() || "sim"): null;
         save();
+        aposConcluir?.();
         dialogo(`<img src="assets/dico_comemorando_anterior.png" alt="" class="dico-spot" width="130" height="130" style="align-self:center"><h2 style="text-align:center">${s?`${esc(c.nome)} pronto!`:`${esc(c.nome)} pronto e sem sobra de material!`}</h2>
   <p class="muted" style="text-align:center">${s?"Guarde a sobra bem fechada para retoques. Anote o que sobrou para planejar a próxima compra.":"Você comprou na medida e evitou entulho, um passo para o ODS 12: consumo e produção responsáveis."}</p>
   <div class="row" style="justify-content:center"><button class="btn btn-primary" type="button" id="dlg-fim">Voltar para a obra</button></div>`);
