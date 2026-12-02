@@ -357,7 +357,7 @@ aside.resumo dd {
 
 .btn-primary {
     background: var(--laranja);
-    color: var(--floresta);
+    color: var(--papel);
 }
 
 .btn-primary:hover {
