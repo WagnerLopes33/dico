@@ -193,20 +193,31 @@ test('a categoria tinta aceita busca por PVA sem retornar tinta acrílica', asyn
   assert.deepEqual(data.offers.map(o => o.title), ['Latex PVA Branco Neve 18L Clássica Suvinil']);
 });
 
-test('a categoria tinta aceita anúncios de borracha líquida', async t => {
+test('cada categoria de tinta filtra anúncios pelo tipo escolhido', async t => {
   const produto = { source: 'Loja', extracted_price: 80, product_link: 'https://example.com' };
-  const base = await running(t, { key: 'chave', fetcher: async () => ({
-    ok: true,
-    json: async () => ({ shopping_results: [
-      { ...produto, title: 'Borracha Líquida Fosca Branca 18 L' },
-      { ...produto, title: 'Tinta Acrílica Fosca Branca 18 L' },
-    ] }),
-  }) });
-  const params = new URLSearchParams({ categoria: 'tinta', detalhes: 'Borracha líquida fosca branca 18 L' });
-  const response = await fetch(`${base}/api/precos?${params}`);
-  assert.equal(response.status, 200);
-  const data = await response.json();
-  assert.deepEqual(data.offers.map(o => o.title), ['Borracha Líquida Fosca Branca 18 L']);
+  const casos = [
+    ['tinta-acrilica', 'Tinta acrílica', 'Tinta Acrílica Fosca'],
+    ['tinta-latex-pva', 'Tinta látex PVA', 'Látex PVA Branco Neve'],
+    ['esmalte-sintetico', 'Esmalte sintético', 'Esmalte Brilhante Sintético'],
+    ['tinta-epoxi', 'Tinta epóxi', 'Tinta Epóxi para Piso'],
+    ['borracha-liquida', 'Borracha líquida', 'Borracha Líquida Fosca'],
+  ];
+  const titles = [...casos.map(([, , title]) => title), 'Tinta Acrílica para Artesanato'];
+  for (const [categoria, label, title] of casos) {
+    await t.test(categoria, async subtest => {
+      const base = await running(subtest, { key: 'chave', fetcher: async url => {
+        assert.ok(new URL(url).searchParams.get('q').startsWith(`${label} 3,6 L -guache `));
+        return { ok: true, json: async () => ({
+          shopping_results: titles.map(title => ({ ...produto, title })),
+        }) };
+      } });
+      const params = new URLSearchParams({ categoria, detalhes: '3,6 L' });
+      const response = await fetch(`${base}/api/precos?${params}`);
+      assert.equal(response.status, 200);
+      const data = await response.json();
+      assert.deepEqual(data.offers.map(o => o.title), [title]);
+    });
+  }
 });
 
 test('Express serve a interface e a API, com erro quando falta a chave em produção', async t => {
@@ -225,10 +236,12 @@ test('categorias e detalhes inválidos são rejeitados antes da consulta', async
   const base = await running(t, { key: 'chave', fetcher: async () => { calls++; } });
   const categories = await (await fetch(base + '/api/precos/categorias')).json();
   assert.deepEqual(categories.map(({ id }) => id), [
-    'tinta', 'selador', 'massa', 'piso', 'azulejo', 'argamassa', 'rejunte', 'rodape', 'contrapiso',
+    'tinta', 'tinta-acrilica', 'tinta-latex-pva', 'esmalte-sintetico', 'tinta-epoxi', 'borracha-liquida',
+    'selador', 'massa', 'piso', 'azulejo', 'argamassa', 'rejunte', 'rodape', 'contrapiso',
   ]);
   for (const query of ['q=paracetamol', 'categoria=medicamento', 'categoria=constructor',
     'categoria=argamassa&detalhes=paracetamol', 'categoria=argamassa&detalhes=desempenadeira',
+    'categoria=tinta-guache',
     'categoria=tinta&categoria=piso', 'categoria=tinta&detalhes=' + 'a'.repeat(81)]) {
     const response = await fetch(base + '/api/precos?' + query);
     assert.equal(response.status, 400, query);

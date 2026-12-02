@@ -5,8 +5,20 @@ const { join } = require('node:path');
 const { mountAccounts } = require('./accounts');
 const { openAccountStore } = require('./account-store');
 
+const tituloTinta = /\b(?:tintas?|esmaltes?|latex pva|borracha liquida)\b/;
+const tiposTinta = [
+  { id: 'tinta-acrilica', label: 'Tinta acrílica', example: 'Fosca branco neve 18 L', detail: /^acrilica\b/, title: /\bacrilic[ao]s?\b/ },
+  { id: 'tinta-latex-pva', label: 'Tinta látex PVA', example: 'Branco neve 18 L', detail: /^(?:latex )?pva\b/, title: /\bpva\b/ },
+  { id: 'esmalte-sintetico', label: 'Esmalte sintético', example: 'Branco brilhante 900 mL', detail: /^esmalte sintetico\b/, title: /^(?=.*\besmaltes?\b)(?=.*\bsintetic[ao]s?\b)/ },
+  { id: 'tinta-epoxi', label: 'Tinta epóxi', example: 'Cinza para piso 3,6 L', detail: /^epoxi\b/, title: /\bepoxi\b/ },
+  { id: 'borracha-liquida', label: 'Borracha líquida', example: 'Branca 18 L', detail: /^borracha liquida\b/, title: /\bborracha liquida\b/ },
+];
+
 const priceCategories = {
-  tinta: { label: 'Tinta', example: 'Acrílica fosca branco neve 18 L', title: /\b(?:tintas?|esmaltes?|latex pva|borracha liquida)\b/ },
+  tinta: { label: 'Tinta (todos os tipos)', query: 'Tinta', example: 'Acrílica fosca branco neve 18 L', title: tituloTinta },
+  ...Object.fromEntries(tiposTinta.map(({ id, label, example, title }) => [
+    id, { label, example, title: tituloTinta, tipoTinta: title },
+  ])),
   selador: { label: 'Selador acrílico', example: '18 L', title: /\bselador(?:es)? acrilicos?\b/ },
   massa: { label: 'Massa corrida ou acrílica', query: 'massa para parede', example: 'PVA 25 kg', title: /\bmassas? (?:corridas?|acrilicas?)\b/ },
   piso: { label: 'Piso cerâmico ou porcelanato', query: 'piso cerâmico porcelanato', example: 'acetinado 60 × 60 cm', title: /\b(?:pisos? (?:ceramicos?|antiderrapantes?)|porcelanatos?)\b/ },
@@ -25,13 +37,6 @@ const unrelated = /\b(?:remedios?|medicamentos?|farmacia|paracetamol|dipirona|ib
 const accessories = /\b(?:aplicador(?:es)?|espacador(?:es)?|nivelador(?:es)?|desempenadeiras?|espatulas?|trinchas?|pinceis|pincel|(?:rolos?|bandejas?) (?:de|para) (?:pintura|tinta)|cortador(?:es)?|discos? (?:diamantados?|de corte)|lixas?|serras?|furadeiras?|brocas?|estiletes?|removedor(?:es)?|limpador(?:es)?|amostras?|cola para rodape|cantoneiras?|clips?|clipes?)\b/;
 const termosNegativosTinta = '-guache -artesanato -aquarela -"para tecido" -"pintura a dedo"';
 const tintaForaDaObra = /\b(?:guaches?|artesanatos?|aquarelas?|escolar(?:es)?|para tecidos?|pintura a dedo|(?:de|para) impressoras?)\b/;
-const tiposTinta = [
-  [/^acrilica\b/, /\bacrilic[ao]s?\b/],
-  [/^(?:latex )?pva\b/, /\bpva\b/],
-  [/^esmalte sintetico\b/, /^(?=.*\besmaltes?\b)(?=.*\bsintetic[ao]s?\b)/],
-  [/^epoxi\b/, /\bepoxi\b/],
-  [/^borracha liquida\b/, /\bborracha liquida\b/],
-];
 
 function normalize(items) {
   const seen = new Set();
@@ -93,20 +98,22 @@ function createServer({
       if (!key) {
         offers = [79.9, 99.9, 129.9].map((price, i) => ({ title: `${q} — exemplo fictício`, store: `Loja demonstrativa ${i + 1}`, price, link: null, delivery: 'Frete não incluído' }));
       } else {
-        const busca = categoria === 'tinta'
-          ? `${detail ? q : 'Tinta para construção'} ${termosNegativosTinta}`
-          : q;
+        const buscaTinta = categoria === 'tinta' || Boolean(category.tipoTinta);
+        const termos = categoria === 'tinta' && !detail ? 'Tinta para construção' : q;
+        const busca = buscaTinta ? `${termos} ${termosNegativosTinta}` : termos;
         const params = new URLSearchParams({ engine: 'google_shopping', q: busca, gl: 'br', hl: 'pt', google_domain: 'google.com.br', api_key: key });
         const response = await fetcher(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(20000) });
         if (!response.ok) return json(502, { error: 'Não foi possível consultar o fornecedor. Confira a chave e a cota da API no servidor.' });
         const data = await response.json();
         if (data.error) return json(502, { error: 'O fornecedor não concluiu a busca. Confira sua conta e tente novamente.' });
-        const tipoTinta = categoria === 'tinta' ? tiposTinta.find(([termo]) => termo.test(searchText(detail)))?.[1] : null;
+        const tipo = categoria === 'tinta'
+          ? tiposTinta.find(item => item.detail.test(searchText(detail)))?.title
+          : category.tipoTinta;
         const matching = (data.shopping_results || []).filter(item => {
           const title = searchText(String(item.title || ''));
-          return category.title.test(title) && (!tipoTinta || tipoTinta.test(title)) &&
+          return category.title.test(title) && (!tipo || tipo.test(title)) &&
             !unrelated.test(title) && !accessories.test(title) &&
-            (categoria !== 'tinta' || !tintaForaDaObra.test(title));
+            (!buscaTinta || !tintaForaDaObra.test(title));
         });
         offers = normalize(matching).slice(0, 40);
       }
