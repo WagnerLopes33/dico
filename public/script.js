@@ -325,20 +325,9 @@ workflow.addEventListener("click", e => {
     }
 });
 const views = ["inicio", "obras", "novaobra", "obra", "comodo", "resultado", "gastos", "profissionais"];
-const homeMenu = $("#inicio-menu");
 const homeVideo = $("#home-video");
 const homeIntro = $("#h-oque");
 const homeNav = $("#inicio-nav");
-function setHomeMenu(open) {
-    homeMenu.setAttribute("aria-expanded", String(open));
-}
-homeMenu.onclick = () => setHomeMenu(homeMenu.getAttribute("aria-expanded") !== "true");
-homeMenu.closest("header").addEventListener("keydown", event => {
-    if (event.key === "Escape" && homeMenu.getAttribute("aria-expanded") === "true") {
-        setHomeMenu(false);
-        homeMenu.focus();
-    }
-});
 let hist = [], viewAtual = "inicio";
 function go(v, back, { focusContent = true } = {}) {
     if (! back && viewAtual !== v) hist.push( {
@@ -354,14 +343,12 @@ function go(v, back, { focusContent = true } = {}) {
         }
     }
     viewAtual = v;
-    setHomeMenu(false);
     if (v !== "inicio" && !homeVideo.paused) homeVideo.pause();
     $("#backbar").hidden = v === "inicio";
     views.forEach(x => $("#v-" + x).hidden = x !== v);
     const prototypeChrome = ["inicio", "obras", "profissionais"].includes(v);
     homeNav.hidden = !prototypeChrome;
     $("#app-nav").hidden = prototypeChrome;
-    homeMenu.setAttribute("aria-controls", prototypeChrome ? "inicio-nav" : "app-nav");
     document.querySelectorAll("nav.top button").forEach(b => b.setAttribute("aria-current", String(b.dataset.go === v ||((v === "comodo" || v === "resultado") && b.dataset.go === "obra"))));
     passo( {
         novaobra: 1, resultado: atual.modo === "sug" ? 6: 5, gastos: 7
@@ -400,7 +387,6 @@ $("#btn-back").onclick =() => {
 document.addEventListener("click", e => {
     const introLink = e.target.closest('a[href="#h-oque"]');
     if (introLink) {
-        setHomeMenu(false);
         if (viewAtual !== "inicio") go("inicio", false, { focusContent: false });
         homeIntro.focus({ preventScroll: true });
         return;

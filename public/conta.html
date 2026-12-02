@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="inicio.css">
     <link rel="stylesheet" href="conta.css">
     <script src="dados.js" defer></script>
+    <script src="navegacao.js" defer></script>
     <script src="conta.js" defer></script>
     <script src="vlibras.js" defer></script>
 </head>
@@ -23,8 +24,8 @@
             <nav class="top quick-navigation" id="inicio-nav" aria-label="Principal">
                 <a class="quick-page-link" href="index.html">Início</a>
                 <a class="quick-page-link" href="index.html#profissionais">Profissionais</a>
-                <a class="nav-link" href="calculadora.html">Cálculo rápido ↗</a>
-                <a class="nav-link" href="precos.html">Pesquisar preços ↗</a>
+                <a class="nav-link" href="calculadora.html">Cálculo rápido</a>
+                <a class="nav-link" href="precos.html">Pesquisar preços</a>
                 <span class="nav-cta">
                     <a class="btn btn-sec btn-sm" href="conta.html?tipo=cliente">Entrar</a>
                     <a class="btn btn-primary btn-sm" href="conta.html?tipo=cliente&amp;modo=cadastro">Criar conta</a>
@@ -34,10 +35,12 @@
     </header>
     <header id="dashboard-header"><div class="bar">
         <a class="logo" href="index.html" aria-label="Dico, início"><img src="assets/dico_icone_app.png" alt="" width="36" height="36">Dico</a>
-        <nav class="top" aria-label="Principal">
+        <nav id="dashboard-nav" class="top" aria-label="Principal">
             <a class="quick-link" id="client-home-link" href="index.html">Início</a>
             <a class="quick-link account-link" id="professional-panel-link" href="conta.html" aria-current="page" hidden>Painel</a>
             <a class="quick-link" href="index.html#profissionais">Profissionais</a>
+            <a class="nav-link" href="calculadora.html">Cálculo rápido</a>
+            <a class="nav-link" href="precos.html">Pesquisar preços</a>
         </nav>
     </div></header>
     <main>
