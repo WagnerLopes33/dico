@@ -285,20 +285,27 @@ let atual = {
 };
 const obraAtual =() => mem.obras.find(o => o.id === atual.obraId);
 const PASSOS = ["Obra", "O que reformar", "Medidas", "Detalhes", "Resultado", "Opções mais baratas", "Gastos"];
+const workflow = $("#workflow");
+const workflowToggle = $("#workflow-toggle");
 function passo(n) {
-    const w = $("#workflow");
-    if (! n) {
-        w.hidden = true;
-        return
-    } w.hidden = false;
-    w.querySelector("ol").innerHTML = PASSOS.map((titulo, i) => {
+    $("#app").classList.toggle("com-passos", Boolean(n));
+    workflow.hidden = !n;
+    workflowToggle.setAttribute("aria-expanded", "false");
+    if (!n) return;
+    const progresso = Math.round((n - 1) / (PASSOS.length - 1) * 100);
+    $("#workflow-title").textContent = `Passo ${n} de ${PASSOS.length}`;
+    $("#workflow-percent").textContent = `${progresso}%`;
+    $("#workflow-progress").value = progresso;
+    $("#workflow-current").textContent = PASSOS[n - 1];
+    $("#workflow-steps").innerHTML = PASSOS.map((titulo, i) => {
         const numero = i + 1;
         const conteudo = `<span class="n" aria-hidden="true">${numero < n ? "✓" : numero}</span>${titulo}`;
         const navegavel = viewAtual === "comodo" && numero >= 2 && numero <= 4 && numero !== n;
         return `<li class="${numero < n ? "feito" : numero === n ? "agora" : ""}" ${numero === n ? 'aria-current="step"' : ""}>${navegavel ? `<button type="button" data-etapa="${numero - 1}">${conteudo}</button>` : conteudo}</li>`;
     }).join("");
 }
-$("#workflow").addEventListener("click", e => {
+workflowToggle.onclick = () => workflowToggle.setAttribute("aria-expanded", String(workflowToggle.getAttribute("aria-expanded") !== "true"));
+workflow.addEventListener("click", e => {
     const botao = e.target.closest("[data-etapa]");
     if (!botao) return;
     const destino = Number(botao.dataset.etapa);
@@ -317,7 +324,21 @@ $("#workflow").addEventListener("click", e => {
         }
     }
 });
-const views = ["inicio", "novaobra", "obra", "comodo", "resultado", "gastos", "profissionais"];
+const views = ["inicio", "obras", "novaobra", "obra", "comodo", "resultado", "gastos", "profissionais"];
+const homeMenu = $("#inicio-menu");
+const homeVideo = $("#home-video");
+const homeIntro = $("#h-oque");
+const homeNav = $("#inicio-nav");
+function setHomeMenu(open) {
+    homeMenu.setAttribute("aria-expanded", String(open));
+}
+homeMenu.onclick = () => setHomeMenu(homeMenu.getAttribute("aria-expanded") !== "true");
+homeMenu.closest("header").addEventListener("keydown", event => {
+    if (event.key === "Escape" && homeMenu.getAttribute("aria-expanded") === "true") {
+        setHomeMenu(false);
+        homeMenu.focus();
+    }
+});
 let hist = [], viewAtual = "inicio";
 function go(v, back, { focusContent = true } = {}) {
     if (! back && viewAtual !== v) hist.push( {
@@ -333,17 +354,20 @@ function go(v, back, { focusContent = true } = {}) {
         }
     }
     viewAtual = v;
+    setHomeMenu(false);
+    if (v !== "inicio" && !homeVideo.paused) homeVideo.pause();
     $("#backbar").hidden = v === "inicio";
     views.forEach(x => $("#v-" + x).hidden = x !== v);
-    const prototypeChrome = v === "inicio" || v === "profissionais";
-    $("#inicio-nav").hidden = !prototypeChrome;
+    const prototypeChrome = ["inicio", "obras", "profissionais"].includes(v);
+    homeNav.hidden = !prototypeChrome;
     $("#app-nav").hidden = prototypeChrome;
+    homeMenu.setAttribute("aria-controls", prototypeChrome ? "inicio-nav" : "app-nav");
     document.querySelectorAll("nav.top button").forEach(b => b.setAttribute("aria-current", String(b.dataset.go === v ||((v === "comodo" || v === "resultado") && b.dataset.go === "obra"))));
     passo( {
         novaobra: 1, resultado: atual.modo === "sug" ? 6: 5, gastos: 7
     } [v] || 0);
     ( {
-        inicio: renderInicio, obra: renderObra, resultado: renderResultado, gastos: renderGastos, profissionais: renderPros
+        inicio: renderInicioConta, obras: renderObras, obra: renderObra, resultado: renderResultado, gastos: renderGastos, profissionais: renderPros
     } [v] ||(() => {
     }))();
     montarInfos();
@@ -374,6 +398,13 @@ $("#btn-back").onclick =() => {
     go(h.v, true)
 };
 document.addEventListener("click", e => {
+    const introLink = e.target.closest('a[href="#h-oque"]');
+    if (introLink) {
+        setHomeMenu(false);
+        if (viewAtual !== "inicio") go("inicio", false, { focusContent: false });
+        homeIntro.focus({ preventScroll: true });
+        return;
+    }
     const b = e.target.closest("[data-go]");
     if (b) {
         e.preventDefault();
@@ -392,7 +423,7 @@ function onSubmit(sel, fn) {
     f.addEventListener("submit", e => e.preventDefault())
 }
 /* ================= INÍCIO ================= */
-function renderInicio() {
+function renderObras() {
     $("#obras-head [data-nova-obra]").hidden = !mem.obras.length;
     renderInicioConta();
     const el = $("#lista-obras");
@@ -427,11 +458,15 @@ document.querySelectorAll("[data-nova-obra]").forEach(button => button.onclick =
 
 async function renderInicioConta() {
     const user = $("#inicio-user");
-    const nav = $("#inicio-nav");
+    const nav = homeNav;
     const banner = $("#banner-conta");
+    const clientActions = $("#hero-logado");
+    const visitorActions = $("#hero-visitante");
     function showRole(role) {
-        nav.querySelectorAll("[data-home-client]").forEach(button => button.hidden = role !== "cliente");
+        nav.querySelectorAll("[data-home-client]").forEach(button => button.hidden = role === "profissional");
         nav.querySelector("[data-home-professional]").hidden = role !== "profissional";
+        clientActions.hidden = role !== "cliente";
+        visitorActions.hidden = role === "cliente";
     }
     try {
         const response = await fetch("/api/dico/conta");
@@ -542,6 +577,8 @@ function novoComodo() {
     };
     $("#outro-wrap").hidden = true;
     ["#f-c1", "#f-c2", "#f-c3"].forEach(f => $(f).reset());
+    selecionarMedidaComum();
+    $("#d-precos").open = true;
     preencherPrecos();
     ["#e-serv", "#e-medidas", "#e-det"].forEach(x => $(x).textContent = "");
     document.querySelectorAll("#v-comodo input").forEach(i => i.removeAttribute("aria-invalid"));
@@ -597,6 +634,20 @@ function vm(id, min, max, msg) {
         erro: msg, el
     }
 }
+const medidasComuns = document.querySelectorAll("#f-c2 [data-medidas]");
+function selecionarMedidaComum(selecionada) {
+    medidasComuns.forEach(botao => botao.setAttribute("aria-pressed", String(botao === selecionada)));
+}
+medidasComuns.forEach(botao => botao.addEventListener("click", () => {
+    const [largura, comprimento] = botao.dataset.medidas.split("|");
+    const altura = $("#m-alt");
+    $("#m-larg").value = largura;
+    $("#m-comp").value = comprimento;
+    if (!altura.value.trim()) altura.value = "2,70";
+    ["#m-larg", "#m-comp", "#m-alt"].forEach(id => $(id).removeAttribute("aria-invalid"));
+    selecionarMedidaComum(botao);
+}));
+["#m-larg", "#m-comp", "#m-alt"].forEach(id => $(id).addEventListener("input", () => selecionarMedidaComum()));
 onSubmit("#f-c2", () => {
     const l = vm("#m-larg", .5, 30, "Digite a largura em metros, entre 0,5 e 30. Exemplo: 3,00."), c = vm("#m-comp", .5, 30, "Digite o comprimento em metros, entre 0,5 e 30. Exemplo: 4,00."),
     a = vm("#m-alt", 2, 6, "Digite a altura da parede em metros, por exemplo 2,70."), ap = vm("#m-porta-a", .5, 6, "A área da porta deve ficar entre 0,5 e 6 m²."), aj = vm("#m-janela-a", .2, 10, "A área da janela deve ficar entre 0,2 e 10 m².");
@@ -761,6 +812,8 @@ onSubmit("#f-c3", () => {
     }
     if (err) {
         $("#e-det").textContent = err.erro;
+        const painelPrecos = $("#d-precos");
+        if (painelPrecos.contains(err.el)) painelPrecos.open = true;
         err.el.setAttribute("aria-invalid", "true");
         err.el.focus();
         return
@@ -782,6 +835,8 @@ onSubmit("#f-c3", () => {
 function preencherEdicao(comodo) {
     const medidas = comodo.medidas;
     const detalhes = comodo.detalhes;
+    selecionarMedidaComum();
+    $("#d-precos").open = true;
     const values = {
         "c-nome": comodo.nome,
         "c-outro": comodo.outroNome || "",
@@ -1015,19 +1070,25 @@ function renderResultado() {
     const kpi = `<div class="kpi"><div class="hl"><span class="small">Custo estimado do material</span><strong class="num">${brl(R.total)}</strong></div>
  <div><span class="small muted">Menor total na comparação</span><strong class="num">${brl(R.minimo)}</strong></div>
  <div><span class="small muted">Economia estimada na comparação</span><strong class="num" style="color:var(--verde-ok)">${brl(Math.max(0,econ))}</strong></div></div>`;
-    const opc = `<div class="card"><div class="card-head"><span class="eyebrow">Passo 6 de 7</span><h1>Opções mais acessíveis</h1></div><div class="stack" style="gap:26px">
+    const opc = `<div class="card"><div class="card-head"><span class="eyebrow">Passo 6 de 7</span><h1>Opções mais acessíveis</h1><p class="muted">Compare o preço de cada material em lojas reais. A busca leva alguns segundos.</p></div><div class="stack" style="gap:26px">
  ${R.itens.map(i=>`<section data-ofertas-material="${i.cat}">
      <h3 style="margin-bottom:12px">${NOMEMAT[i.cat]}</h3>
      <div class="sug" data-cards-ofertas></div>
      <p class="muted small oferta-status" role="status" data-status-ofertas></p>
      ${i.sel !== "manual" && c.precos?.[i.cat] ? '<button class="btn-ghost" type="button" data-usar-preco-manual>Usar preço informado em Detalhes</button>' : ""}
  </section>`).join("")}</div></div>`;
-    const pedidoComodo = montarPedidoProfissionais({ servicos: c.servicos.map(s => (typeof MAPA_SERVICO_COMODO!=="undefined"&&MAPA_SERVICO_COMODO[s]) || s), descricao: c.nome + " - " + c.servicos.map(s=>SERVNOME[s]).join(", "), ambiente: nomeTipo(c), regiao: "", comodoId: c.id, obraId: o.id });
-    const recComodo = recomendarProfissionais(pedidoComodo);
-    const topComodo = recComodo.resultados.slice(0,3);
-    const proCard = `<div class="card"><div class="row between" style="margin-bottom:14px"><div><h2>Profissionais recomendados para sua obra</h2><p class="muted small">Sugestões baseadas nas informações cadastradas para ${esc(c.servicos.map(s=>SERVNOME[s]).join(", "))}. Confirme qualificações e disponibilidade antes de contratar.</p></div><div class="row"><button class="btn btn-sec" type="button" id="b-ver-reco-pro">Ver recomendações completas</button><button class="btn-ghost" type="button" data-go="profissionais">Buscar profissionais</button></div></div>${topComodo.length?renderRecoCardsCompactos(topComodo,pedidoComodo):`<div class="warn-box">Ainda não há profissionais compatíveis cadastrados para esta necessidade. Você pode cadastrar profissionais ou usar "Pensando em algo mais?" para organizar sua solicitação.</div>`}</div>`;
-    el.innerHTML = `${sug?opc:`${lista}${kpi}<div class="card"><h2>Consultar preços na internet</h2><p class="muted">${notaPrecos} Confira embalagem, rendimento e frete antes da compra.</p><div class="row">${R.itens.map(i=>`<a class="btn btn-sec" href="precos.html?categoria=${encodeURIComponent(i.cat)}">Pesquisar ${esc(NOMEMAT[i.cat])} ↗</a>`).join('')}</div></div>`}${proCard}
- <div class="actions" style="border:0;margin-top:0;padding-top:0">${sug?`<button class="btn btn-sec" type="button" id="b-volta">Voltar ao resultado</button><button class="btn btn-primary" type="button" id="b-salvar">Próximo: salvar no orçamento</button>`:`<div class="row"><button class="btn btn-sec" type="button" id="b-voltar-detalhes">← Voltar aos detalhes</button><button class="btn btn-sec" type="button" id="b-editar">Editar medidas</button><button class="btn-ghost" type="button" id="b-concluir">${c.concluido?"✓ Cômodo concluído":"Concluir este cômodo"}</button></div><button class="btn btn-primary" type="button" id="b-sug">Próximo: ver opções mais baratas</button>`}</div>`;
+    const servicosComodo = c.servicos.map(s => SERVNOME[s]).join(", ");
+    const pedidoComodo = montarPedidoProfissionais({
+        servicos: pedidoDeServicosComodo(c.servicos), descricao: c.nome + " - " + servicosComodo,
+        ambiente: nomeTipo(c), comodoId: c.id, obraId: o.id
+    });
+    const proCard = renderIndicacoesDaObra(pedidoComodo, c.servicos, sug);
+    const consultaPrecos = `<div class="banner work-price-links">
+        <div><p><strong>Consultar preços na internet</strong></p><p class="muted small">${notaPrecos} Confira embalagem, rendimento e frete antes da compra.</p></div>
+        <div class="row">${R.itens.map(i => `<a class="btn btn-sec btn-sm" href="precos.html?categoria=${encodeURIComponent(i.cat)}">Pesquisar ${esc(NOMEMAT[i.cat])} ↗</a>`).join("")}</div>
+    </div>`;
+    el.innerHTML = `${sug ? opc : lista}${kpi}${sug ? "" : consultaPrecos}${proCard}
+ <div class="barra-acoes">${sug?`<button class="btn btn-sec" type="button" id="b-volta">Voltar ao resultado</button><button class="btn btn-primary" type="button" id="b-salvar">Próximo: salvar no orçamento</button>`:`<div class="row"><button class="btn btn-sec" type="button" id="b-voltar-detalhes">← Voltar aos detalhes</button><button class="btn btn-sec" type="button" id="b-editar">Editar medidas</button><button class="btn-ghost" type="button" id="b-concluir">${c.concluido?"✓ Cômodo concluído":"Concluir este cômodo"}</button></div><button class="btn btn-primary" type="button" id="b-sug">Próximo: ver opções mais baratas</button>`}</div>`;
     if (sug) {
         if (!consultasOfertas.has(c)) consultasOfertas.set(c, new Map());
         const consultas = consultasOfertas.get(c);
@@ -1086,8 +1147,19 @@ function renderResultado() {
     on("#b-editar", () => editar(2));
     on("#b-voltar-detalhes", () => editar(3));
     on("#b-concluir", () => concluir(c));
-    on("#b-ver-reco-pro", () => { atual.pedidoContext = { ...pedidoComodo, descricao: (pedidoComodo.descricao||"") }; go("profissionais"); });
+    on("#b-ver-reco-pro", () => {
+        atual.pedidoContext = pedidoComodo;
+        go("profissionais");
+    });
 }
+$("#v-resultado").addEventListener("click", e => {
+    const botao = e.target.closest("[data-contato-demonstracao]");
+    if (!botao) return;
+    dialogo(`<h2>${esc(botao.dataset.contatoDemonstracao)}</h2>
+        <p class="muted">Este perfil é de demonstração. Para pedir um orçamento ou conversar pelo WhatsApp, escolha um profissional cadastrado.</p>
+        <div class="row"><button class="btn btn-sec" type="button" id="dlg-fechar-exemplo">Fechar</button></div>`);
+    $("#dlg-fechar-exemplo").onclick = () => $("#dlg").close();
+});
 /* ================= GASTOS ================= */
 const gasto = o => o.compras.reduce((s, x) => s + x.valor, 0) + o.comodos.reduce((s, c) => s + Object.values(c.pagos || {
 }).reduce((a, b) => a + b, 0), 0);
@@ -1241,30 +1313,103 @@ function resumoSolicitacaoTexto(sol){
   ].join("\n");
 }
 
-function cardAcoesContato(pro, pedido){
-  const msg = "Olá! Vi seu contato no Dico e gostaria de conversar sobre: " + ((pedido && pedido.descricao) || "um serviço de reforma") + ".";
+function cardAcoesContato(pro, pedido, pedirOrcamento = false){
   if (pro.exemplo) return '<span class="muted small">Contato fictício para demonstração.</span>';
-  return '<div class="row" style="gap:8px"><a class="btn btn-primary" style="min-height:40px;padding:0 14px" href="' + waLink(pro.tel, msg) + '" target="_blank" rel="noopener">Conversar pelo WhatsApp</a><button class="btn btn-sec" style="min-height:40px;padding:0 14px" type="button" data-copiar="' + esc(pro.tel || "") + '">Copiar contato</button></div>';
+  const assunto = pedido?.descricao || "um serviço de reforma";
+  const acao = pedirOrcamento ? "pedir um orçamento para" : "conversar sobre";
+  const contato = waLink(pro.tel, `Olá! Vi seu contato no Dico e gostaria de ${acao} ${assunto}.`);
+  if (!contato) return '<span class="muted small">Contato não informado.</span>';
+  const rotulo = pedirOrcamento ? "Pedir orçamento" : "Conversar pelo WhatsApp";
+  const rotuloAcessivel = pedirOrcamento ? ' aria-label="Pedir orçamento pelo WhatsApp"' : "";
+  return `<div class="row pro-contact">
+    <a class="btn btn-primary" href="${esc(contato)}" target="_blank" rel="noopener"${rotuloAcessivel}>${rotulo}</a>
+    <button class="btn btn-sec" type="button" data-copiar="${esc(pro.tel)}">Copiar contato</button>
+  </div>`;
 }
 
-function renderProCardDetalhado(item, pedido){
+const ROTULOS_PERFIS_DEMONSTRACAO = {
+  pintura: "Pintura", massa: "Massa corrida", piso: "Piso", revestimento: "Revestimento", rodape: "Rodapé"
+};
+
+function renderPerfilDemonstracaoObra({ perfil, atendidos }, solicitados) {
+  const faltantes = solicitados.filter(servico => !atendidos.includes(servico));
+  const cobertura = faltantes.length
+    ? `Faz ${atendidos.length} de ${solicitados.length} serviços`
+    : "✓ Faz todos os serviços da obra";
+  const nota = perfil.avaliacoes
+    ? `<span class="rate"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2 6.1 20.5l1.4-6.6-5-4.5 6.6-.7z"/></svg><b>${fmt(perfil.nota, 1)}</b><span class="muted">(${perfil.avaliacoes} avaliações)</span></span>`
+    : '<span class="rate novo-pro">Novo no Dico</span>';
+  const descricaoServico = servico => ROTULOS_PERFIS_DEMONSTRACAO[servico].toLocaleLowerCase("pt-BR");
+  return `<article class="work-rec work-rec-demo">
+    <div class="work-rec-top">
+      <span class="av2" style="background:${perfil.corAvatar}" aria-hidden="true">${esc(Array.from(perfil.nome)[0])}</span>
+      <div><h3>${esc(perfil.nome)}</h3><p class="muted small">${ROTULOS_PERFIS_DEMONSTRACAO[perfil.servicos[0]]} · ${esc(perfil.zona)}</p></div>
+    </div>
+    <span class="badge ${faltantes.length ? "b-warn" : "b-ok"}">${cobertura}</span>
+    <div class="work-rec-meta">${nota}<span>${perfil.experiencia} anos de experiência</span><span>${esc(perfil.agenda)}</span></div>
+    <details>
+      <summary>Detalhes</summary>
+      <ul>
+        ${atendidos.map(servico => `<li>Faz ${descricaoServico(servico)}</li>`).join("")}
+        ${faltantes.map(servico => `<li>Pergunte se faz ${descricaoServico(servico)}</li>`).join("")}
+        ${perfil.observacao ? `<li>${esc(perfil.observacao)}</li>` : ""}
+      </ul>
+    </details>
+    <div class="row work-rec-foot">
+      <button type="button" class="btn btn-primary btn-sm" data-contato-demonstracao="${esc(perfil.nome)}">Pedir orçamento</button>
+      <button type="button" class="btn btn-sec btn-sm" data-contato-demonstracao="${esc(perfil.nome)}">WhatsApp</button>
+    </div>
+    <p class="small-note">Perfil e contato de exemplo, só para demonstração.</p>
+  </article>`;
+}
+
+function renderIndicacoesDaObra(pedido, selecionados, opcoesDePreco) {
+  const servicos = selecionados.map(servico => SERVNOME[servico].toLocaleLowerCase("pt-BR")).join(", ");
+  if (opcoesDePreco) {
+    return `<section class="banner work-rec-banner" aria-labelledby="work-rec-title">
+      <div><h2 id="work-rec-title">Precisa de alguém para fazer o serviço?</h2><p class="muted small">Veja profissionais para ${esc(servicos)}.</p></div>
+      <button class="btn btn-sec btn-sm" type="button" id="b-ver-reco-pro">Ver profissionais</button>
+    </section>`;
+  }
+  const solicitados = [...new Set(pedidoDeServicosComodo(selecionados))];
+  const exemplos = PERFIS_DEMONSTRACAO_OBRA
+    .map(perfil => ({ perfil, atendidos: solicitados.filter(servico => perfil.servicos.includes(servico)) }))
+    .filter(({ atendidos }) => atendidos.length)
+    .sort((a, b) => b.atendidos.length - a.atendidos.length || (b.perfil.nota ?? 0) - (a.perfil.nota ?? 0))
+    .slice(0, 3);
+  const indicacoes = recomendarProfissionais(pedido).resultados.filter(({ pro }) => !pro.exemplo).slice(0, 3);
+  return `<section class="card" aria-labelledby="work-rec-title">
+    <div class="row between work-rec-heading">
+      <div><h2 id="work-rec-title">Profissionais para fazer o serviço</h2>
+        <p class="muted small">Indicados para ${esc(servicos)}. Confirme experiência e agenda antes de contratar.</p>
+      </div>
+      <button class="btn-ghost" type="button" id="b-ver-reco-pro">Ver todos os profissionais →</button>
+    </div>
+    ${exemplos.length ? `<div class="work-recs">${exemplos.map(exemplo => renderPerfilDemonstracaoObra(exemplo, solicitados)).join("")}</div>` : ""}
+    ${indicacoes.length
+      ? `<section class="stack work-recs-cadastrados" aria-labelledby="work-registered-title">
+          <h3 id="work-registered-title">Profissionais cadastrados</h3>
+          <div class="work-recs">${indicacoes.map(item => renderProCardDetalhado(item, pedido, { paraObra: true })).join("")}</div>
+        </section>`
+      : ""}
+    ${!exemplos.length && !indicacoes.length ? '<p class="muted">Ainda não há profissionais compatíveis cadastrados para estes serviços.</p>' : ""}
+  </section>`;
+}
+
+function renderProCardDetalhado(item, pedido, { paraObra = false } = {}){
   const pro = item.pro || {}; const r = item || {};
   const grupoCls = r.grupo === "alta" ? "score-alta" : r.grupo === "parcial" ? "score-parcial" : "score-confirmar";
   const grupoNome = r.grupo === "alta" ? "Alta compatibilidade" : r.grupo === "parcial" ? "Compatibilidade parcial" : "Compatibilidade a confirmar";
   const habsRel = (r.matchedHabs || []).slice(0, 6);
   const motivos = (r.motivos || []).slice(0, 5);
   const faltas = (r.faltasConfirmar || []).slice(0, 4);
-  const perfilId = "perfil-" + (pro.id || uid("p"));
   const msgShare = resumoSolicitacaoTexto({ pedido: pedido || { descricao: "" }, ficha: { resumo: (pedido && pedido.descricao) || "", servicos: (pedido && pedido.servicos) || [], especialidades: (pedido && pedido.especialidadesNecessarias) || [], habilidades: (pedido && pedido.habilidadesNecessarias) || [], regiao: (pedido && pedido.regiao) || "", complementares: "", duvidas: "Confirmar escopo e responsabilidades com o profissional." }, criadoEm: new Date().toISOString(), status: "rascunho" });
-  return '<div class="pro-card">' +
-    '<div class="head"><div><p style="font-weight:700;font-size:16px">' + esc(pro.nome || "") + (pro.exemplo ? ' <span class="badge b-neu">Exemplo</span>' : "") + '</p><p class="muted small">' + esc(espNome(pro.especialidade)) + (pro.regiao ? " · " + esc(pro.regiao) : "") + '</p></div><span class="score-pill ' + grupoCls + '">' + (r.score != null ? r.score : 0) + '% · ' + grupoNome + '</span></div>' +
-    (habsRel.length ? '<div class="tag-row">' + habsRel.map(h => '<span class="tag">' + esc(h) + '</span>').join("") + '</div>' : '<p class="muted small">Nenhuma habilidade correspondente identificada automaticamente; confirme diretamente com o profissional.</p>') +
-    (pro.experienciaAnos != null ? '<p class="small"><b>Experiência informada:</b> ' + esc(String(pro.experienciaAnos)) + ' ano(s).</p>' : "") +
-    (pro.disponibilidade ? '<p class="small"><b>Disponibilidade informada:</b> ' + esc(pro.disponibilidade) + '</p>' : "") +
-    '<div><p class="small" style="font-weight:700;margin-bottom:4px">Por que recomendamos?</p><ul class="motivos">' + (motivos.map(m => '<li>' + esc(m) + '</li>').join("") || '<li>Compatibilidade calculada com base no cadastro.</li>') + '</ul></div>' +
-    (faltas.length ? '<div class="warn-box"><b>A confirmar:</b><ul class="motivos" style="margin-top:4px">' + faltas.map(f => '<li>' + esc(f) + '</li>').join("") + '</ul></div>' : "") +
-    '<div class="row" style="gap:8px"><button class="btn btn-sec" style="min-height:38px;padding:0 12px" type="button" data-toggle="' + perfilId + '">Ver perfil completo</button></div>' +
-    '<div id="' + perfilId + '" hidden class="stack" style="gap:6px;border-top:1px solid var(--linha);padding-top:8px">' +
+  const nome = esc(pro.nome || "");
+  const identificacao = esc(espNome(pro.especialidade)) + (pro.regiao ? " · " + esc(pro.regiao) : "");
+  const nota = `${r.score ?? 0}% · ${grupoNome}`;
+  const recomendacao = '<div><p class="small" style="font-weight:700;margin-bottom:4px">Por que recomendamos?</p><ul class="motivos">' + (motivos.map(m => '<li>' + esc(m) + '</li>').join("") || '<li>Compatibilidade calculada com base no cadastro.</li>') + '</ul></div>' +
+    (faltas.length ? '<div class="warn-box"><b>A confirmar:</b><ul class="motivos" style="margin-top:4px">' + faltas.map(f => '<li>' + esc(f) + '</li>').join("") + '</ul></div>' : "");
+  const perfil =
       (pro.descricaoTrabalhos ? '<p class="small"><b>Trabalhos realizados:</b> ' + esc(pro.descricaoTrabalhos) + '</p>' : "") +
       (pro.tiposProjetos ? '<p class="small"><b>Tipos de projetos:</b> ' + esc(pro.tiposProjetos) + '</p>' : "") +
       (pro.raioAtendimento ? '<p class="small"><b>Raio de atendimento:</b> ' + esc(pro.raioAtendimento) + '</p>' : "") +
@@ -1272,10 +1417,42 @@ function renderProCardDetalhado(item, pedido){
       (pro.fazReformasCompletas === true ? '<p class="small"><b>Atendimento:</b> Informa realizar reformas completas.</p>' : pro.fazReformasCompletas === false ? '<p class="small"><b>Atendimento:</b> Informa realizar serviços específicos.</p>' : "") +
       (pro.obs ? '<p class="small"><b>Observações:</b> ' + esc(pro.obs) + '</p>' : "") +
       (pro.tel ? '<p class="small"><b>Telefone:</b> <span class="tel">' + esc(pro.tel) + '</span></p>' : "") +
-      '<p class="small-note">Sugestão calculada automaticamente; não representa verificação, certificação ou garantia de adequação. Antes de contratar, confirme qualificações e responsabilidades necessárias.</p>' +
-    '</div>' +
+      '<p class="small-note">Sugestão calculada automaticamente; não representa verificação, certificação ou garantia de adequação. Antes de contratar, confirme qualificações e responsabilidades necessárias.</p>';
+  const copiarResumo = '<button class="btn-ghost" type="button" data-copiar-texto="' + esc(msgShare) + '" data-copy-label="Resumo copiado. Revise antes de compartilhar.">Copiar resumo da solicitação</button>';
+
+  if (paraObra) {
+    const inicial = Array.from(pro.nome?.trim() || "?")[0].toLocaleUpperCase("pt-BR");
+    const experiencia = pro.experienciaAnos == null ? "" :
+      `${esc(pro.experienciaAnos)} ${pro.experienciaAnos === 1 ? "ano" : "anos"} de experiência`;
+    const informacoes = [experiencia, esc(pro.disponibilidade || "")].filter(Boolean);
+    return `<article class="work-rec">
+      <div class="work-rec-top">
+        <span class="av2" aria-hidden="true">${esc(inicial)}</span>
+        <div><h3>${nome}</h3><p class="muted small">${identificacao}</p></div>
+      </div>
+      <span class="score-pill ${grupoCls}">${nota}</span>
+      ${informacoes.length ? `<div class="work-rec-meta">${informacoes.map(texto => `<span>${texto}</span>`).join("")}</div>` : ""}
+      <details>
+        <summary>Detalhes</summary>
+        <div class="work-rec-details">
+          ${recomendacao}${perfil}<div>${copiarResumo}</div>
+        </div>
+      </details>
+      <div class="work-rec-foot">${cardAcoesContato(pro, pedido, true)}</div>
+    </article>`;
+  }
+
+  const perfilId = "perfil-" + (pro.id || uid("p"));
+  return '<div class="pro-card">' +
+    '<div class="head"><div><p style="font-weight:700;font-size:16px">' + nome + (pro.exemplo ? ' <span class="badge b-neu">Exemplo</span>' : "") + '</p><p class="muted small">' + identificacao + '</p></div><span class="score-pill ' + grupoCls + '">' + nota + '</span></div>' +
+    (habsRel.length ? '<div class="tag-row">' + habsRel.map(h => '<span class="tag">' + esc(h) + '</span>').join("") + '</div>' : '<p class="muted small">Nenhuma habilidade correspondente identificada automaticamente; confirme diretamente com o profissional.</p>') +
+    (pro.experienciaAnos != null ? '<p class="small"><b>Experiência informada:</b> ' + esc(String(pro.experienciaAnos)) + ' ano(s).</p>' : "") +
+    (pro.disponibilidade ? '<p class="small"><b>Disponibilidade informada:</b> ' + esc(pro.disponibilidade) + '</p>' : "") +
+    recomendacao +
+    '<div class="row" style="gap:8px"><button class="btn btn-sec" style="min-height:38px;padding:0 12px" type="button" data-toggle="' + perfilId + '">Ver perfil completo</button></div>' +
+    '<div id="' + perfilId + '" hidden class="stack" style="gap:6px;border-top:1px solid var(--linha);padding-top:8px">' + perfil + '</div>' +
     cardAcoesContato(pro, pedido) +
-    '<div class="row" style="gap:8px"><button class="btn-ghost" type="button" data-copiar-texto="' + esc(msgShare) + '" data-copy-label="Resumo copiado. Revise antes de compartilhar.">Copiar resumo da solicitação</button></div>' +
+    '<div class="row" style="gap:8px">' + copiarResumo + '</div>' +
   '</div>';
 }
 
@@ -1816,6 +1993,7 @@ async function renderDicoDirectory() {
 }
 
 const initialView = location.hash.slice(1);
-const linkedViews = ["profissionais", "novaobra", "obra", "gastos"];
+const linkedViews = ["profissionais", "novaobra", "obras", "obra", "gastos"];
 go(linkedViews.includes(initialView) ? initialView : "inicio", false, { focusContent: false });
 if (initialView === "inicio-taxa") $("#inicio-taxa").click();
+if (initialView === homeIntro.id) homeIntro.scrollIntoView();

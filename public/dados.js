@@ -230,6 +230,34 @@ const MAPA_SERVICO_COMODO = {
   paredes: "pintura", teto: "pintura", massa: "massa", piso: "piso", revest: "revestimento", rodape: "rodape"
 };
 
+const PERFIS_DEMONSTRACAO_OBRA = [
+  {
+    nome: "Marcos Pinturas", servicos: ["pintura", "massa"], zona: "Zona Leste",
+    nota: 4.8, avaliacoes: 32, experiencia: 8, agenda: "Seg a Sáb",
+    observacao: "Atende aos sábados", corAvatar: "#F9EEDA"
+  },
+  {
+    nome: "Rafael Pisos e Acabamentos", servicos: ["piso", "rodape"], zona: "Zona Sul",
+    nota: 4.9, avaliacoes: 41, experiencia: 12, agenda: "Seg a Sex",
+    observacao: "Porcelanato e piso vinílico", corAvatar: "#EFEDFF"
+  },
+  {
+    nome: "Ana Revestimentos", servicos: ["piso", "revestimento", "rodape"], zona: "Centro",
+    nota: 4.6, avaliacoes: 18, experiencia: 6, agenda: "Seg a Sex",
+    observacao: "Banheiros e cozinhas", corAvatar: "#F9EEDA"
+  },
+  {
+    nome: "Pinta Fácil", servicos: ["pintura", "massa"], zona: "Zona Leste",
+    nota: 3.9, avaliacoes: 7, experiencia: 3, agenda: "Todos os dias",
+    corAvatar: "#E7F1FB"
+  },
+  {
+    nome: "Bruno Gesso e Massa", servicos: ["massa", "pintura", "manutencao"], zona: "Zona Sul",
+    nota: null, avaliacoes: 0, experiencia: 10, agenda: "Seg a Sex",
+    corAvatar: "#F9EEDA"
+  }
+];
+
 const CONFIG_ATENDIMENTO = { whatsappHumano: "", iaHabilitada: false };
 
 function normalizarTexto(txt){ return String(txt||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim(); }

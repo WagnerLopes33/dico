@@ -1,5 +1,7 @@
 :root {
     --laranja: #FF7A1A;
+    --laranja-btn: #C24A00;
+    --laranja-btn-hover: #A33E00;
     --laranja-escuro: #A84300;
     --laranja-claro: #FFE3CC;
     --laranja-bg: #FFF4EA;
@@ -168,40 +170,172 @@ main {
 }
 
 /* stepper */
-#workflow {
-    margin: 0 0 28px;
+#app.com-passos {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: start;
 }
+
+.com-passos > #backbar { grid-column: 1 / -1; grid-row: 1; }
+.com-passos > section { grid-column: 2; grid-row: 2; min-width: 0; }
+.com-passos > #workflow {
+    position: sticky;
+    top: 84px;
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.wf-side {
+    padding: 18px 16px 12px;
+    border: 1px solid var(--linha);
+    border-radius: 18px;
+    background: var(--papel);
+    box-shadow: var(--sombra);
+}
+
+.wf-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.wf-head strong { font: 600 15px var(--display); }
+.wf-bar {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: #EFE6DA;
+    color: var(--laranja-btn);
+}
+.wf-bar::-webkit-progress-bar { background: #EFE6DA; }
+.wf-bar::-webkit-progress-value { background: var(--laranja-btn); border-radius: 999px; }
+.wf-bar::-moz-progress-bar { background: var(--laranja-btn); border-radius: 999px; }
+.wf-compact { display: none; }
+
+#app.com-passos .layout { grid-template-columns: minmax(0, 1fr) 260px; }
+.com-passos .layout > * { min-width: 0; }
+.com-passos .layout > aside.resumo { order: 0; }
+.com-passos .fields { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.com-passos :is(.lbl, .group-title) { flex-wrap: wrap; }
+.com-passos label, .com-passos input, .com-passos select { scroll-margin-block: 84px 112px; }
+
+#v-obra #btn-comodo,
+.com-passos .actions .btn-primary, .com-passos .barra-acoes .btn-primary {
+    background: var(--laranja-btn);
+}
+#v-obra #btn-comodo:hover,
+.com-passos .actions .btn-primary:hover, .com-passos .barra-acoes .btn-primary:hover {
+    background: var(--laranja-btn-hover);
+}
+.com-passos .opt-card input:checked ~ .face :is(.ic, .ck) {
+    background: var(--laranja-btn);
+    border-color: var(--laranja-btn);
+    color: var(--papel);
+}
+.com-passos .opt-card input:checked ~ .face .ck::after { border-color: var(--papel); }
+
+.com-passos form.card > .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    align-items: center;
+    margin-inline: -28px;
+    margin-bottom: -28px;
+    padding: 14px 28px;
+    border-radius: 0 0 18px 18px;
+    background: rgba(255, 255, 255, .97);
+    box-shadow: 0 -10px 24px rgba(19, 58, 44, .07);
+    backdrop-filter: blur(6px);
+}
+
+.barra-acoes {
+    position: sticky;
+    bottom: 12px;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--linha);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .97);
+    box-shadow: 0 10px 30px rgba(19, 58, 44, .12);
+    backdrop-filter: blur(6px);
+}
+.work-price-links { box-shadow: none; }
+.work-legend { margin-top: 6px; color: var(--suave); font-size: 12.5px; }
+.work-required { color: var(--erro); font-weight: 700; }
+.work-group-note { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.work-optional {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--verde-claro);
+    color: var(--verde-ok);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+.work-optional svg { flex: none; }
+.work-presets { min-width: 0; margin: 4px 0 18px; padding: 0; border: 0; }
+.work-presets legend { padding: 0; font-weight: 700; }
+.work-presets p { margin: 4px 0 8px; }
+.work-preset {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1.5px solid var(--linha);
+    border-radius: 999px;
+    background: var(--papel);
+    color: var(--floresta);
+    font: 600 14px var(--sans);
+    cursor: pointer;
+}
+.work-preset small { margin-left: 4px; color: var(--suave); font-weight: 400; }
+.work-preset:hover, .work-preset[aria-pressed="true"] { border-color: var(--laranja-escuro); }
+.work-preset[aria-pressed="true"] { background: var(--laranja-bg); color: var(--laranja-escuro); }
+.work-prices summary .opc { color: var(--suave); font-weight: 500; }
+.work-prices > p { margin-top: 8px; }
+.work-prices fieldset { min-width: 0; }
+body:has(#app.com-passos) .toast { bottom: 104px; }
 
 .wf {
     display: flex;
+    flex-direction: column;
     list-style: none;
     padding: 0;
     margin: 0;
-    gap: 0;
-    overflow-x: auto;
 }
 
 .wf li {
-    flex: 1;
-    min-width: 110px;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     position: relative;
-    font-size: 12.5px;
+    padding-block: 7px;
+    font-size: 13.5px;
+    line-height: 1.25;
     font-weight: 600;
     color: var(--suave);
-    text-align: center;
 }
 
 .wf li::after {
     content: "";
     position: absolute;
-    top: 15px;
-    left: calc(50% + 20px);
-    right: calc(-50% + 20px);
-    height: 2px;
+    top: 35px;
+    bottom: -7px;
+    left: 13px;
+    width: 2px;
     background: var(--linha-forte);
 }
 
@@ -211,22 +345,24 @@ main {
 
 .wf button {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 0 4px;
+    gap: 10px;
+    width: 100%;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--floresta);
     font: inherit;
+    text-align: left;
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
 }
 
 .wf .n {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -251,13 +387,54 @@ main {
 
 .wf li.agora {
     color: var(--floresta);
+    font-weight: 700;
 }
 
 .wf li.agora .n {
-    background: var(--laranja);
-    border-color: var(--laranja);
-    color: var(--floresta);
-    box-shadow: 0 0 0 5px var(--laranja-claro);
+    background: var(--laranja-btn);
+    border-color: var(--laranja-btn);
+    color: var(--papel);
+    box-shadow: 0 0 0 4px var(--laranja-claro);
+}
+
+@media (max-width: 1180px) {
+    #app.com-passos .layout { grid-template-columns: minmax(0, 1fr); }
+    .com-passos aside.resumo { position: static; }
+}
+
+@media (max-width: 1000px) {
+    #app.com-passos { display: block; }
+    .com-passos > #workflow {
+        top: 60px;
+        z-index: 6;
+        margin-bottom: 18px;
+    }
+    .com-passos label, .com-passos input, .com-passos select { scroll-margin-top: 168px; }
+    .wf-side { padding: 12px 14px; border-radius: 14px; }
+    .wf-bar { margin-bottom: 0; }
+    .wf-compact {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 6px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .wf-compact .btn-ghost { padding: 4px; font-size: 13px; }
+    #workflow .wf { display: none; }
+    .wf-side:has(#workflow-toggle[aria-expanded="true"]) .wf {
+        display: flex;
+        max-height: 40vh;
+        overflow-y: auto;
+        padding-inline: 4px;
+    }
+}
+
+@media (max-width: 600px) {
+    .com-passos form.card > .actions { margin: 20px -20px -20px; padding: 12px 20px; }
+    .com-passos .actions .btn, .barra-acoes > .btn { flex: 1 1 auto; }
+    .barra-acoes > .row { width: 100%; }
 }
 
 /* layout */

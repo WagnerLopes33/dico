@@ -24,5 +24,47 @@
 .path.pro-signup{padding:24px;gap:14px}
 .pro-signup h3{font-size:20px}
 #v-profissionais details[open] summary{margin-bottom:16px}
+
+.work-rec-heading { align-items: flex-end; margin-bottom: 16px; }
+.work-rec-banner { box-shadow: none; }
+.work-rec-banner h2 { font: 700 15px/1.4 var(--sans); }
+.work-recs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+    gap: 14px;
+}
+.work-rec {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--linha);
+    border-radius: 16px;
+    background: var(--papel);
+    overflow-wrap: anywhere;
+}
+.work-rec-top { display: flex; align-items: center; gap: 12px; }
+.work-rec-top h3 { font-size: 16px; line-height: 1.2; }
+.work-rec-top .av2 { width: 44px; height: 44px; border-radius: 12px; font-size: 18px; }
+.work-rec .score-pill { align-self: flex-start; white-space: normal; }
+.work-rec-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--suave); }
+.work-rec-demo .badge { align-self: flex-start; white-space: normal; }
+.work-rec-demo details ul { margin: 8px 0 0; padding-left: 18px; color: var(--suave); font-size: 13px; }
+.work-rec summary { width: fit-content; color: var(--laranja-escuro); font-size: 13px; font-weight: 700; cursor: pointer; }
+.work-rec-demo summary { list-style: none; }
+.work-rec-demo summary::-webkit-details-marker { display: none; }
+.work-rec-demo summary::before { content: "+ "; }
+.work-rec-demo details[open] summary::before { content: "− "; }
+.work-rec-details { display: grid; gap: 8px; margin-top: 8px; }
+.work-rec-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--linha); }
+.work-rec-demo .work-rec-foot { gap: 8px; }
+.work-rec-demo .small-note { font-size: 11.5px; }
+.work-recs + .work-recs-cadastrados { margin-top: 24px; }
+.pro-contact { gap: 8px; }
+.pro-contact .btn { min-height: 40px; padding-inline: 14px; }
+.work-rec-foot .btn { flex: 1 1 auto; font-size: 14px; }
+.work-rec-foot .btn-primary { background: var(--laranja-btn); }
+.work-rec-foot .btn-primary:hover { background: var(--laranja-btn-hover); }
+
 @media(max-width:900px){.filtros{grid-template-columns:1fr 1fr;position:static}}
 @media(max-width:600px){.filtros{grid-template-columns:1fr}.pros2{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}}

@@ -64,14 +64,19 @@
                     <img src="assets/dico_icone_app.png" alt="" width="36" height="36">
                     <span>Dico</span>
                 </button>
+                <button id="inicio-menu" class="nav-toggle" type="button" aria-expanded="false" aria-controls="inicio-nav">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                    Menu
+                </button>
                 <nav id="inicio-nav" class="top" aria-label="Principal" hidden>
                     <button type="button" data-go="inicio" aria-current="true">In&iacute;cio</button>
-                    <button type="button" data-go="obra" data-home-client hidden>Minha obra</button>
-                    <button type="button" data-go="gastos" data-home-client hidden>Meus gastos</button>
-                    <a class="nav-link" href="conta.html" data-home-professional hidden>Painel</a>
+                    <button type="button" data-go="obras" data-home-client>Minhas obras</button>
+                    <button type="button" data-go="gastos" data-home-client>Meus gastos</button>
+                    <a class="home-nav-link" href="conta.html" data-home-professional hidden>Painel</a>
                     <button type="button" data-go="profissionais">Profissionais</button>
-                    <a class="nav-link" href="calculadora.html">C&aacute;lculo r&aacute;pido &nearr;</a>
-                    <a class="nav-link" href="precos.html">Pesquisar pre&ccedil;os &nearr;</a>
+                    <a class="home-nav-link" href="#h-oque">Sobre nós</a>
+                    <a class="nav-link" href="calculadora.html">Cálculo rápido</a>
+                    <a class="nav-link" href="precos.html">Pesquisar preços</a>
                     <span class="nav-cta">
                         <a class="btn btn-sec btn-sm" href="conta.html?tipo=cliente">Entrar</a>
                         <a class="btn btn-primary btn-sm" href="conta.html?tipo=cliente&amp;modo=cadastro">Criar conta</a>
@@ -94,43 +99,210 @@
                 <button class="btn-ghost" type="button" id="btn-back">← Voltar</button>
             </div>
             <nav id="workflow" aria-label="Passo a passo" hidden>
-                <ol class="wf">
-                </ol>
+                <div class="wf-side">
+                    <div class="wf-head">
+                        <strong id="workflow-title"></strong>
+                        <span id="workflow-percent" class="small muted" aria-hidden="true"></span>
+                    </div>
+                    <progress class="wf-bar" id="workflow-progress" max="100" value="0" aria-label="Progresso da obra"></progress>
+                    <div class="wf-compact">
+                        <p id="workflow-current"></p>
+                        <button class="btn-ghost" type="button" id="workflow-toggle" aria-expanded="false" aria-controls="workflow-steps">Ver etapas</button>
+                    </div>
+                    <ol class="wf" id="workflow-steps"></ol>
+                </div>
             </nav>
             <!-- INÍCIO -->
-            <section id="v-inicio" class="stack" hidden>
-            <div class="hero2">
-            <div class="txt">
-            <span class="pill"><i></i>Calculadora de reforma · grátis para quem reforma</span>
-            <h1>Obra sem susto e <span>sem desperdício.</span></h1>
-            <p class="lead">Calcule o material certo para cada cômodo, encontre o preço nas lojas e acompanhe cada gasto. Precisa de mão de obra? O Dico conecta você a profissionais da região.</p>
-            <div class="cta-row"><button class="btn btn-primary btn-lg" type="button" id="btn-nova">Começar minha obra</button><a class="btn btn-light btn-lg" href="conta.html?tipo=profissional&amp;modo=cadastro">Sou profissional</a></div>
-            <div class="trust"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Lista de materiais na medida</span><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Preço das lojas</span><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Alerta de orçamento</span></div>
-            </div>
-            <div class="hero-art">
-                <img src="assets/dico_acenando.png" width="416" height="468" alt="Dico, o castor mascote, acenando">
-            </div>
-            </div>
-            <div id="banner-conta" class="banner">
-                <div class="l"><img src="assets/dico_no_notebook.png" alt="" width="48"><div><p><strong>Crie sua conta gr&aacute;tis</strong></p><p class="muted small">Salve a obra, acompanhe os gastos e pe&ccedil;a or&ccedil;amento a profissionais.</p></div></div>
-                <div class="row"><a class="btn-ghost" href="conta.html?tipo=cliente">Entrar</a><a class="btn btn-primary" href="conta.html?tipo=cliente&amp;modo=cadastro">Criar conta</a></div>
-            </div>
-            <div class="section-head"><span class="eyebrow">Dois jeitos de usar</span><h2>Para quem reforma e para quem faz a obra</h2></div>
-            <div class="paths">
-            <div class="path"><div class="path-head"><img src="assets/dico_com_projeto.png" alt=""><div><span class="eyebrow">Vou reformar</span><h3>Planeje e compre só o necessário</h3></div></div>
-            <ol><li><span class="n">1</span><div><p style="font-weight:700">Escolha o cômodo e os serviços</p><p class="muted small">Pintura, piso, revestimento, massa e rodapé.</p></div></li>
-            <li><span class="n">2</span><div><p style="font-weight:700">Informe as medidas</p><p class="muted small">O “i” de cada campo explica o que medir.</p></div></li>
-            <li><span class="n">3</span><div><p style="font-weight:700">Receba a lista e controle os gastos</p><p class="muted small">Com alerta antes de passar do orçamento.</p></div></li></ol>
-            <div class="foot"><button class="btn btn-primary" type="button" data-nova-obra>Começar minha obra</button><a class="btn-ghost" href="conta.html?tipo=cliente">Já tenho conta</a></div></div>
-            <div class="path pro"><div class="path-head"><img src="assets/dico_construindo_anterior.png" alt=""><div><span class="eyebrow">Sou profissional</span><h3>Receba clientes certos para o seu serviço</h3></div></div>
-            <ol><li><span class="n">1</span><div><p style="font-weight:700">Crie seu perfil grátis</p><p class="muted small">Serviços que você faz, região e WhatsApp.</p></div></li>
-            <li><span class="n">2</span><div><p style="font-weight:700">Receba pedidos de orçamento</p><p class="muted small">Só de obras com os serviços que você presta.</p></div></li>
-            <li><span class="n">3</span><div><p style="font-weight:700">Pague só quando fechar</p><p class="muted small">Percentual só no serviço fechado. Destaque opcional por assinatura.</p></div></li></ol>
-            <div class="foot"><a class="btn btn-primary" href="conta.html?tipo=profissional&amp;modo=cadastro">Cadastrar grátis</a><a class="btn-ghost" href="conta.html?tipo=profissional">Entrar no painel</a></div></div>
-            </div>
-            <div class="impact"><img src="assets/dico_pensativo.png" alt=""><div><strong>101 mi t</strong><p class="muted">de entulho gerados no Brasil em 2024</p></div><div><strong>46%</strong><p class="muted">vêm de reformas e pequenas obras (ABREMA)</p></div></div>
-            <div class="row between" id="obras-head"><h2>Suas obras</h2><button class="btn btn-sec" type="button" data-nova-obra>+ Nova obra</button></div>
-            <div id="lista-obras" class="grid"></div>
+            <section id="v-inicio" class="home" hidden>
+                <div class="hero2">
+                    <div class="txt">
+                        <span class="pill"><i></i>Calculadora de reforma · grátis para quem reforma</span>
+                        <h1>Obra sem susto e <span>sem desperdício.</span></h1>
+                        <p class="lead">Calcule o material certo para cada cômodo, encontre o preço nas lojas e acompanhe cada gasto. Precisa de mão de obra? O Dico conecta você a profissionais da região.</p>
+                        <div class="cta-row" id="hero-logado" hidden>
+                            <button class="btn btn-primary btn-lg" type="button" data-go="obras">Ver minhas obras</button>
+                            <button class="btn btn-light btn-lg" type="button" data-nova-obra>+ Nova obra</button>
+                        </div>
+                        <div class="cta-row" id="hero-visitante">
+                            <button class="btn btn-primary btn-lg" type="button" id="btn-nova">Começar minha obra</button>
+                            <a class="btn btn-light btn-lg" href="conta.html?tipo=profissional&amp;modo=cadastro">Sou profissional</a>
+                        </div>
+                        <div class="trust"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Lista de materiais na medida</span><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Preço das lojas</span><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Alerta de orçamento</span>
+                        </div>
+                    </div>
+                    <div class="hero-art">
+                        <img src="assets/dico_acenando.png" width="416" height="468" alt="Dico, o castor mascote, acenando">
+                        <div class="float f1" aria-hidden="true">
+                            <span class="k">Quarto do Theo</span>
+                            <b>2 galões de 3,6 L</b>
+                            <span class="m">só o que a parede precisa</span>
+                        </div>
+                        <div class="float f2" aria-hidden="true">
+                            <span class="k">Menor preço</span>
+                            <b>R$ 47,49</b>
+                            <span class="m">entre 14 ofertas</span>
+                        </div>
+                    </div>
+                </div>
+                <section class="band b-claro" aria-labelledby="h-oque">
+                    <div class="band-in oque2">
+                        <div class="txt">
+                            <span class="eyebrow">O que é o Dico</span>
+                            <h2 class="h-sec" id="h-oque" tabindex="-1">A calculadora que diz quanto comprar e quanto custa</h2>
+                            <p class="lead2">Um site gratuito para quem vai reformar a casa por conta própria, sem arquiteto.</p>
+                            <ul class="feats">
+                                <li><span class="fi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+                                    <div><b>Material na medida</b><p>Informe cômodo, serviço e medidas. O Dico calcula cada material, já na embalagem da loja.</p>
+                                    </div>
+                                </li>
+                                <li><span class="fi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+                                    <div><b>Preço de lojas reais</b><p>Ofertas da mais barata para a mais cara, com a loja e o link.</p>
+                                    </div>
+                                </li>
+                                <li><span class="fi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+                                    <div><b>Gastos sob controle</b><p>Registre o que comprou e receba alerta antes de passar do orçamento.</p>
+                                    </div>
+                                </li>
+                            </ul>
+                            <div class="row">
+                                <button class="btn btn-primary btn-lg" type="button" data-nova-obra>Começar minha obra</button>
+                                <a class="btn btn-sec btn-lg" href="calculadora.html">Fazer um cálculo rápido</a>
+                            </div>
+                        </div>
+                        <figure class="vbox">
+                            <video id="home-video" controls playsinline preload="none" poster="assets/dico-video-capa.jpg" aria-labelledby="home-video-caption">
+                                <source src="assets/dico-apresentacao.mp4" type="video/mp4">
+                                <a href="assets/dico-apresentacao.mp4">Abrir o vídeo de apresentação</a>
+                            </video>
+                            <figcaption id="home-video-caption">O Dico em 48 segundos</figcaption>
+                        </figure>
+                    </div>
+                </section>
+
+                <section class="band b-bege" aria-labelledby="h-porque">
+                    <div class="band-in">
+                        <div class="sec-head">
+                            <span class="eyebrow">Por que o Dico existe</span>
+                            <h2 class="h-sec" id="h-porque">Na dúvida, quem reforma compra a mais</h2>
+                            <p class="lead2">E a sobra vira dinheiro parado e entulho na calçada.</p>
+                        </div>
+                        <div class="stats">
+                            <div class="st"><strong>101 mi t</strong><p>de entulho gerados no Brasil em 2024</p>
+                            </div>
+                            <div class="st"><strong>46%</strong><p>vêm de pequenas obras e reformas, como a sua</p>
+                            </div>
+                            <div class="st st-dest"><strong>84%</strong><p>desse entulho não é reciclado</p>
+                            </div>
+                        </div>
+                        <p class="fonte">Fontes: ABREMA, Panorama dos Resíduos Sólidos no Brasil 2025 (dados de 2024); Abrecon.</p>
+                    </div>
+                </section>
+
+                <section class="band b-verde" aria-labelledby="h-obj">
+                    <div class="band-in obj2">
+                        <img src="assets/dico_pensativo.png" loading="lazy" alt="">
+                        <div>
+                            <span class="eyebrow eb-claro">Nosso objetivo</span>
+                            <h2 class="h-sec" id="h-obj">Comprar só o necessário, pelo preço certo</h2>
+                            <p class="lead2">Quando o material é calculado antes da compra, a sobra não existe. Cada reforma gasta menos e gera menos entulho.</p>
+                            <div class="ods"><span>ODS 11 · Cidades sustentáveis</span><span>ODS 12 · Consumo responsável</span><span>ODS 13 · Ação climática</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="band b-claro" aria-labelledby="h-como">
+                    <div class="band-in">
+                        <div class="sec-head">
+                            <span class="eyebrow">Como o Dico ajuda</span>
+                            <h2 class="h-sec" id="h-como">Da medida à compra, em quatro passos</h2>
+                        </div>
+                        <ol class="steps4">
+                            <li><span class="sn">1</span><b>Meça o cômodo</b><p>Largura, comprimento e altura. Ou escolha uma medida comum, como “Quarto médio”.</p>
+                            </li>
+                            <li><span class="sn">2</span><b>Receba a lista</b><p>Quantidade de cada material, já arredondada para a embalagem.</p>
+                            </li>
+                            <li><span class="sn">3</span><b>Compare preços</b><p>Ofertas de lojas reais, da mais barata para a mais cara.</p>
+                            </li>
+                            <li><span class="sn">4</span><b>Controle os gastos</b><p>Alerta antes de estourar o orçamento.</p>
+                            </li>
+                        </ol>
+                        <div class="center-row"><button class="btn btn-primary btn-lg" type="button" data-nova-obra>Começar minha obra</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="band b-bege" aria-labelledby="h-dois">
+                    <div class="band-in">
+                        <div class="sec-head">
+                            <span class="eyebrow">Dois jeitos de usar</span>
+                            <h2 class="h-sec" id="h-dois">Para quem reforma e para quem faz a obra</h2>
+                        </div>
+                        <div class="paths">
+                            <div class="path">
+                                <div class="path-head"><img src="assets/dico_com_projeto.png" alt="">
+                                    <div><span class="eyebrow">Vou reformar</span><h3>Planeje e compre só o necessário</h3>
+                                    </div>
+                                </div>
+                                <ol>
+                                    <li><span class="n">1</span>
+                                        <div><p style="font-weight:700">Escolha o cômodo e os serviços</p><p class="muted small">Pintura, piso, revestimento, massa e rodapé.</p>
+                                        </div>
+                                    </li>
+                                    <li><span class="n">2</span>
+                                        <div><p style="font-weight:700">Informe as medidas</p><p class="muted small">O “i” de cada campo explica o que medir.</p>
+                                        </div>
+                                    </li>
+                                    <li><span class="n">3</span>
+                                        <div><p style="font-weight:700">Receba a lista e controle os gastos</p><p class="muted small">Com alerta antes de passar do orçamento.</p>
+                                        </div>
+                                    </li>
+                                </ol>
+                                <div class="foot"><button class="btn btn-primary" type="button" data-nova-obra>Começar minha obra</button><a class="btn-ghost" href="conta.html?tipo=cliente">Já tenho conta</a>
+                                </div>
+                            </div>
+                            <div class="path pro">
+                                <div class="path-head"><img src="assets/dico_construindo_anterior.png" alt="">
+                                    <div><span class="eyebrow">Sou profissional</span><h3>Receba clientes certos para o seu serviço</h3>
+                                    </div>
+                                </div>
+                                <ol>
+                                    <li><span class="n">1</span>
+                                        <div><p style="font-weight:700">Crie seu perfil grátis</p><p class="muted small">Serviços que você faz, região e WhatsApp.</p>
+                                        </div>
+                                    </li>
+                                    <li><span class="n">2</span>
+                                        <div><p style="font-weight:700">Receba pedidos de orçamento</p><p class="muted small">Só de obras com os serviços que você presta.</p>
+                                        </div>
+                                    </li>
+                                    <li><span class="n">3</span>
+                                        <div><p style="font-weight:700">Pague só quando fechar</p><p class="muted small">Percentual só no serviço fechado. Destaque opcional por assinatura.</p>
+                                        </div>
+                                    </li>
+                                </ol>
+                                <div class="foot"><a class="btn btn-primary" href="conta.html?tipo=profissional&amp;modo=cadastro">Cadastrar grátis</a><a class="btn-ghost" href="conta.html?tipo=profissional">Entrar no painel</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="banner-conta" class="banner">
+                            <div class="l"><img src="assets/dico_no_notebook.png" alt="" width="48">
+                                <div><p><strong>Crie sua conta gr&aacute;tis</strong></p><p class="muted small">Salve a obra, acompanhe os gastos e pe&ccedil;a or&ccedil;amento a profissionais.</p>
+                                </div>
+                            </div>
+                            <div class="row"><a class="btn-ghost" href="conta.html?tipo=cliente">Entrar</a><a class="btn btn-primary" href="conta.html?tipo=cliente&amp;modo=cadastro">Criar conta</a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </section>
+            <!-- MINHAS OBRAS -->
+            <section id="v-obras" class="stack" hidden>
+                <div class="atalho-hero">
+                    <div><h1>Minhas obras</h1><p>Abra uma obra para ver os cômodos, a lista de materiais e os gastos.</p></div>
+                    <img src="assets/dico_com_projeto.png" alt="">
+                </div>
+                <div class="row between" id="obras-head"><h2>Suas obras</h2><button class="btn btn-sec" type="button" data-nova-obra>+ Nova obra</button></div>
+                <div id="lista-obras" class="grid"></div>
             </section>
             <!-- NOVA OBRA -->
             <section id="v-novaobra" hidden>
@@ -140,13 +312,14 @@
                             <span class="eyebrow">Passo 1 de 7</span>
                             <h1>Nova obra</h1>
                             <p class="muted">Dê um nome para organizar seus cômodos e gastos.</p>
+                            <p class="work-legend"><span class="work-required" aria-hidden="true">*</span> Campo obrigatório</p>
                         </div>
                         <div class="stack">
                             <div class="field">
                                 <label class="lbl" for="o-nome" data-info="Como você quer chamar esta reforma, por exemplo “Reforma da casa” ou “Apartamento novo”. Serve só para você se organizar.">
-                                    Nome da obra
+                                    Nome da obra <span class="work-required" aria-hidden="true">*</span>
                                 </label>
-                                <input id="o-nome" placeholder="Ex.: Reforma da casa" autocomplete="off">
+                                <input id="o-nome" placeholder="Ex.: Reforma da casa" autocomplete="off" aria-required="true">
                                 <p class="hint-err" id="e-o-nome" role="alert">
                                 </p>
                             </div>
@@ -186,14 +359,15 @@
                                 <span class="eyebrow">Passo 2 de 7</span>
                                 <h1>O que você vai reformar?</h1>
                                 <p class="muted">Escolha o cômodo e marque um ou mais serviços.</p>
+                                <p class="work-legend"><span class="work-required" aria-hidden="true">*</span> Campo obrigatório</p>
                             </div>
                             <div class="stack">
                                 <div class="group-title">
-                                    Cômodo
+                                    Cômodo <span class="work-required" aria-hidden="true">*</span>
                                     <span class="info-slot" data-info="O tipo de cômodo define quais materiais são indicados. <b>Banheiro, cozinha e lavanderia</b> pedem produtos para área molhada. <b>Varanda, garagem e área externa</b> pedem produtos para área externa.">
                                     </span>
                                 </div>
-                                <div class="opts" id="opts-comodo" role="radiogroup" aria-label="Tipo de cômodo">
+                                <div class="opts" id="opts-comodo" role="radiogroup" aria-label="Tipo de cômodo" aria-required="true">
                                 </div>
                                 <div class="fields" id="outro-wrap" hidden>
                                     <div class="field">
@@ -221,7 +395,8 @@
                                     <input id="c-nome" placeholder="Ex.: Quarto do Theo">
                                 </div>
                                 <div class="group-title" style="margin-top:8px">
-                                    Serviços
+                                    Serviços <span class="work-required" aria-hidden="true">*</span>
+                                    <span class="work-group-note">Marque pelo menos um</span>
                                     <span class="info-slot" data-info="Marque tudo o que vai fazer neste cômodo. Você pode escolher <b>vários serviços</b> ao mesmo tempo: o Dico soma os materiais e evita contar a mesma área duas vezes.">
                                     </span>
                                 </div>
@@ -247,6 +422,7 @@
                                 <span class="eyebrow">Passo 3 de 7</span>
                                 <h1>Medidas do cômodo</h1>
                                 <p class="muted">Use metros. Pode digitar com vírgula, como 2,7.</p>
+                                <p class="work-legend"><span class="work-required" aria-hidden="true">*</span> Campo obrigatório</p>
                             </div>
                             <div class="tipbox">
                                 <img src="assets/dico_medindo.png" alt="" width="62" height="62" class="dico-spot">
@@ -255,43 +431,56 @@
                                     meça no chão, de parede a parede. Se o cômodo não for retangular, divida em partes e cadastre cada uma como um cômodo.
                                 </p>
                             </div>
+                            <fieldset class="work-presets">
+                                <legend>Medidas comuns de cômodos</legend>
+                                <p class="small muted">Escolha uma medida aproximada e ajuste os valores se precisar.</p>
+                                <div class="chips">
+                                    <button type="button" class="work-preset" data-medidas="1,50|2,50" aria-pressed="false">Banheiro <small>1,50 × 2,50 m</small></button>
+                                    <button type="button" class="work-preset" data-medidas="1,50|2,00" aria-pressed="false">Área de serviço <small>1,50 × 2,00 m</small></button>
+                                    <button type="button" class="work-preset" data-medidas="2,50|3,50" aria-pressed="false">Cozinha <small>2,50 × 3,50 m</small></button>
+                                    <button type="button" class="work-preset" data-medidas="2,50|3,00" aria-pressed="false">Quarto pequeno <small>2,50 × 3,00 m</small></button>
+                                    <button type="button" class="work-preset" data-medidas="3,00|3,50" aria-pressed="false">Quarto médio <small>3,00 × 3,50 m</small></button>
+                                    <button type="button" class="work-preset" data-medidas="3,50|4,00" aria-pressed="false">Quarto grande <small>3,50 × 4,00 m</small></button>
+                                    <button type="button" class="work-preset" data-medidas="3,50|5,00" aria-pressed="false">Sala <small>3,50 × 5,00 m</small></button>
+                                </div>
+                            </fieldset>
                             <div class="fields">
                                 <div class="field">
                                     <label class="lbl" for="m-larg" data-info="Distância de uma parede até a parede da frente, no <b>lado menor</b> do cômodo. Meça no chão, rente ao rodapé.">
-                                        Largura
+                                        Largura <span class="work-required" aria-hidden="true">*</span>
                                     </label>
                                     <div class="inwrap">
-                                        <input id="m-larg" inputmode="decimal" placeholder="3,00">
+                                        <input id="m-larg" inputmode="decimal" placeholder="3,00" aria-required="true">
                                         <span class="suf">m</span>
                                     </div>
                                 </div>
                                 <div class="field">
-                                    <label class="lbl" for="m-comp" data-info="Distância entre as outras duas paredes, no <b>lado maior</b> do cômodo.">Comprimento</label>
+                                    <label class="lbl" for="m-comp" data-info="Distância entre as outras duas paredes, no <b>lado maior</b> do cômodo.">Comprimento <span class="work-required" aria-hidden="true">*</span></label>
                                     <div class="inwrap">
-                                        <input id="m-comp" inputmode="decimal" placeholder="4,00">
+                                        <input id="m-comp" inputmode="decimal" placeholder="4,00" aria-required="true">
                                         <span class="suf">m</span>
                                     </div>
                                 </div>
                                 <div class="field">
-                                    <label class="lbl" for="m-alt" data-info="Do chão até o teto. A maioria das casas tem entre <b>2,50 m e 2,80 m</b>.">Altura do pé-direito</label>
+                                    <label class="lbl" for="m-alt" data-info="Do chão até o teto. A maioria das casas tem entre <b>2,50 m e 2,80 m</b>.">Altura do pé-direito <span class="work-required" aria-hidden="true">*</span></label>
                                     <div class="inwrap">
-                                        <input id="m-alt" inputmode="decimal" placeholder="2,70">
+                                        <input id="m-alt" inputmode="decimal" placeholder="2,70" aria-required="true">
                                         <span class="suf">m</span>
                                     </div>
                                 </div>
                                 <div class="field">
                                     <label class="lbl" for="m-portas" data-info="Quantas portas o cômodo tem. A área delas é descontada das paredes, porque não recebe tinta nem azulejo, e do rodapé.">
-                                        Portas
+                                        Portas <span class="opc">(já preenchido)</span>
                                     </label>
                                     <input id="m-portas" type="number" min="0" max="10" value="1">
                                 </div>
                                 <div class="field">
-                                    <label class="lbl" for="m-janelas" data-info="Quantas janelas o cômodo tem. A área delas também é descontada das paredes.">Janelas</label>
+                                    <label class="lbl" for="m-janelas" data-info="Quantas janelas o cômodo tem. A área delas também é descontada das paredes.">Janelas <span class="opc">(já preenchido)</span></label>
                                     <input id="m-janelas" type="number" min="0" max="10" value="1">
                                 </div>
                                 <div class="field">
                                     <label class="lbl" for="m-porta-a" data-info="Área de cada porta. O padrão é <b>0,80 m × 2,10 m = 1,68 m²</b>. Mude só se as suas portas forem diferentes.">
-                                        Área de cada porta
+                                        Área de cada porta <span class="opc">(já preenchido)</span>
                                     </label>
                                     <div class="inwrap">
                                         <input id="m-porta-a" inputmode="decimal" value="1,68">
@@ -300,7 +489,7 @@
                                 </div>
                                 <div class="field">
                                     <label class="lbl" for="m-janela-a" data-info="Área de cada janela. O padrão é <b>1,20 m × 1,00 m = 1,20 m²</b>. Multiplique a largura pela altura da sua janela.">
-                                        Área de cada janela
+                                        Área de cada janela <span class="opc">(já preenchido)</span>
                                     </label>
                                     <div class="inwrap">
                                         <input id="m-janela-a" inputmode="decimal" value="1,20">
@@ -321,6 +510,10 @@
                                 <h1>Detalhes dos serviços</h1>
                                 <p class="muted">Já preenchemos valores comuns. Ajuste com o que está na embalagem, se tiver.</p>
                             </div>
+                            <p class="work-optional">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                Você pode calcular com os valores sugeridos e preencher os campos opcionais se souber.
+                            </p>
                             <div class="stack">
                                 <div id="d-pintura" class="subsec">
                                     <div class="sec-title">
@@ -527,11 +720,11 @@
                                     </div>
                                 </div>
                             </div>
-                            <section class="subsec" id="d-precos" aria-labelledby="d-precos-titulo">
-                                <h2 id="d-precos-titulo">Preços dos materiais</h2>
+                            <details class="calc work-prices" id="d-precos" open>
+                                <summary>Preços e rendimento dos materiais <span class="opc">(opcional)</span></summary>
                                 <p class="muted small">Informe o preço da embalagem, caixa ou barra que pretende comprar. A pesquisa abre em outra aba. Para tinta e selador, use o rendimento por litro e por demão. Se o rótulo informar a cobertura por embalagem e por demão, divida a área pelos litros da embalagem. Campos em branco usam referências do catálogo.</p>
                                 <div class="stack" id="d-precos-campos" style="margin-top:16px"></div>
-                            </section>
+                            </details>
                             <p class="hint-err" id="e-det" role="alert" style="margin-top:12px">
                             </p>
                             <div class="actions">
@@ -660,9 +853,9 @@
         </main>
         <footer class="site" id="inicio-footer"><div class="ft">
         <div class="ft-brand"><div class="ft-logo"><img src="assets/dico_icone_app.png" width="40" height="40" alt="">Dico</div><p>Obra sem susto e sem desperdício: a conta certa antes da compra.</p><div class="ft-ods"><span>ODS 11</span><span>ODS 12</span><span>ODS 13</span></div></div>
-        <div><h4>Para quem reforma</h4><ul><li><button type="button" data-nova-obra>Começar uma obra</button></li><li><button type="button" data-go="obra">Minha obra</button></li><li><button type="button" data-go="gastos">Meus gastos</button></li><li><button type="button" data-go="profissionais">Encontrar profissionais</button></li><li><a href="calculadora.html">Cálculo rápido ↗</a></li><li><a href="precos.html">Pesquisar preços ↗</a></li></ul></div>
-        <div><h4>Para profissionais</h4><ul><li><button type="button" data-entrar="pro-cadastro">Cadastrar grátis</button></li><li><button type="button" data-entrar="pro">Entrar no painel</button></li><li><button type="button" id="inicio-taxa">Como funciona o percentual</button></li></ul></div>
-        <div><h4>O projeto</h4><ul><li>TCC · Desenvolvimento Web</li><li>Instituto Percorre · 2026</li><li><a href="https://tcc-percorre.onrender.com" target="_blank" rel="noopener">Site no ar ↗</a></li></ul></div>
+        <div><h4>Para quem reforma</h4><ul><li><button type="button" data-nova-obra>Começar uma obra</button></li><li><button type="button" data-go="obras">Minhas obras</button></li><li><button type="button" data-go="gastos">Meus gastos</button></li><li><button type="button" data-go="profissionais">Encontrar profissionais</button></li><li><a href="calculadora.html">Cálculo rápido ↗</a></li><li><a href="precos.html">Pesquisar preços ↗</a></li></ul></div>
+        <div><h4>Para profissionais</h4><ul><li><a href="conta.html?tipo=profissional&amp;modo=cadastro">Cadastrar grátis</a></li><li><a href="conta.html?tipo=profissional">Entrar no painel</a></li><li><button type="button" id="inicio-taxa">Como funciona o percentual</button></li></ul></div>
+        <div><h4>O projeto</h4><ul><li><a href="#h-oque">Sobre nós e vídeo</a></li><li>TCC · Desenvolvimento Web</li><li>Instituto Percorre · 2026</li><li><a href="https://tcc-percorre.onrender.com" target="_blank" rel="noopener">Site no ar ↗</a></li></ul></div>
         </div>
         <div class="ft-bottom"><span>© 2026 Dico · Protótipo do TCC</span><span>Cálculos e preços são estimativas de exemplo e não substituem a orientação de um profissional. Seus dados ficam salvos só neste navegador.</span></div></footer>
         <dialog id="dlg">
