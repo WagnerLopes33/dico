@@ -1074,7 +1074,7 @@ function renderResultado() {
         <div class="row">${R.itens.map(i => `<a class="btn btn-sec btn-sm" href="precos.html?categoria=${encodeURIComponent(i.cat)}">Pesquisar ${esc(NOMEMAT[i.cat])} ↗</a>`).join("")}</div>
     </div>`;
     el.innerHTML = `${sug ? opc : lista}${kpi}${sug ? "" : consultaPrecos}${proCard}
- <div class="barra-acoes">${sug?`<button class="btn btn-sec" type="button" id="b-volta">Voltar ao resultado</button><button class="btn btn-primary" type="button" id="b-salvar">Próximo: salvar no orçamento</button>`:`<div class="row"><button class="btn btn-sec" type="button" id="b-voltar-detalhes">← Voltar aos detalhes</button><button class="btn btn-sec" type="button" id="b-editar">Editar medidas</button><button class="btn-ghost" type="button" id="b-concluir">${c.concluido?"✓ Cômodo concluído":"Concluir este cômodo"}</button></div><button class="btn btn-primary" type="button" id="b-sug">Próximo: ver opções mais baratas</button>`}</div>`;
+ <div class="barra-acoes">${sug?`<button class="btn btn-sec" type="button" id="b-volta">Voltar ao resultado</button><button class="btn btn-primary" type="button" id="b-salvar">Próximo: salvar no orçamento</button>`:`<div class="row"><button class="btn btn-sec" type="button" id="b-voltar-detalhes">← Voltar aos detalhes</button><button class="btn btn-sec" type="button" id="b-editar">Editar medidas</button></div><button class="btn btn-primary" type="button" id="b-sug">Próximo: ver opções mais baratas</button>`}</div>`;
     if (sug) {
         if (!consultasOfertas.has(c)) consultasOfertas.set(c, new Map());
         const consultas = consultasOfertas.get(c);
@@ -1132,7 +1132,6 @@ function renderResultado() {
     };
     on("#b-editar", () => editar(2));
     on("#b-voltar-detalhes", () => editar(3));
-    on("#b-concluir", () => concluir(c));
     on("#b-ver-reco-pro", () => {
         atual.pedidoContext = pedidoComodo;
         go("profissionais");
@@ -1160,7 +1159,7 @@ function renderGastos() {
     const statusConcluido = '<span class="badge b-ok" role="status">✓ Cômodo concluído</span>';
     const acoesComodos = o.comodos.map(c => `<div>
         <p><strong>${esc(c.nome)}</strong></p>
-        <div class="row">${c.concluido ? statusConcluido : `<button class="btn btn-sec btn-sm" type="button"
+        <div class="row">${c.concluido ? statusConcluido : `<button class="btn btn-concluir-comodo" type="button"
             data-concluir-gastos="${esc(c.id)}" aria-label="Concluir este cômodo: ${esc(c.nome)}">Concluir este cômodo</button>`}</div>
     </div>`).join("");
     el.innerHTML = `<div class="row between"><div><span class="eyebrow">Passo 7 de 7</span><h1>Meus gastos</h1><p class="muted">${esc(o.nome)}</p></div>${orc?estadoBadge(o):""}</div>

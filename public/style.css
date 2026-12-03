@@ -1161,6 +1161,21 @@ details.calc ul {
 }
 
 /* gastos */
+.btn-concluir-comodo {
+    background: var(--verde-ok);
+    color: var(--papel);
+}
+
+.btn-concluir-comodo:hover {
+    background: var(--floresta);
+}
+
+@media (max-width: 760px) {
+    .btn-concluir-comodo {
+        width: 100%;
+    }
+}
+
 .progress {
     height: 12px;
     border-radius: 999px;
