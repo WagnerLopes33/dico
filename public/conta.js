@@ -13,6 +13,7 @@ let mode = 'login';
 let signupStep = 1;
 let selectedAction;
 let account;
+let dashboardSession;
 let currentProfessionalProfile;
 
 async function api(path, body) {
@@ -214,8 +215,7 @@ function actionButton(project, action) {
     return button;
 }
 
-function renderProjects(projects, list = $('#projects')) {
-    const professional = account.tipo === 'profissional';
+function renderProjects(projects, list, professional) {
     const labels = { pendente: 'Aguardando aceite', recusado: 'Convite recusado', andamento: 'Em andamento', finalizado: 'Finalizado' };
     const badges = { pendente: 'b-or', recusado: 'b-neu', andamento: 'b-neu', finalizado: 'b-ok' };
     for (const [suffix, state] of [[professional ? 'new' : 'pending', 'pendente'], ['active', 'andamento'], ['finished', 'finalizado']]) {
@@ -246,7 +246,7 @@ function renderProjects(projects, list = $('#projects')) {
             controls.append(actionButton(project, 'aceitar'), actionButton(project, 'recusar'));
             card.append(controls);
         }
-        if (project.estado === 'andamento' && account.tipo === 'cliente') card.append(actionButton(project, 'finalizar'));
+        if (project.estado === 'andamento' && !professional) card.append(actionButton(project, 'finalizar'));
         if (project.estado === 'finalizado') {
             card.append(project.enviada === null ? actionButton(project, 'avaliar')
                 : element('p', `Avaliação enviada · ${project.enviada} de 5`, 'muted'));
@@ -307,7 +307,7 @@ function renderProfessionalHighlight({ destaque, destaqueAte, destaqueGerenciado
     highlightAction.dataset.ativo = String(!destaque);
 }
 
-function renderProfessionalDashboard(data, projects) {
+function renderProfessionalDashboard(data) {
     const { conta, avaliacao, recebidas, perfil } = data;
     $('#professional-title').textContent = 'Olá, ' + conta.nome.split(/\s+/)[0];
     renderDashboardRating('', avaliacao);
@@ -317,16 +317,14 @@ function renderProfessionalDashboard(data, projects) {
     renderProfessionalPreview(perfil, avaliacao);
     $('#professional-email').textContent = conta.email;
     $('#professional-whatsapp-status').hidden = validWhatsApp(perfil.whatsapp);
-    renderProjects([...projects].sort((a, b) => Number(b.estado === 'pendente') - Number(a.estado === 'pendente')), $('#professional-requests'));
     $('#professional-reviews').hidden = !recebidas.length;
     $('#professional-review-list').replaceChildren(...recebidas.map(review =>
         element('p', `${review.nome} · ${review.nota} de 5${review.comentario ? ' · ' + review.comentario : ''}`, 'review-detail')));
 }
 
-async function showDashboard(data) {
+function renderDashboard(data) {
     const { conta, avaliacao, recebidas } = data;
     const client = conta.tipo === 'cliente';
-    const [projects, professionals] = await Promise.all([api('projetos'), client ? api('profissionais') : []]);
     account = conta;
     $('#auth').hidden = true;
     setAuthChrome(false);
@@ -336,7 +334,7 @@ async function showDashboard(data) {
     $('#client-home-link').hidden = !client;
     $('#professional-panel-link').hidden = client;
     if (!client) {
-        renderProfessionalDashboard(data, projects);
+        renderProfessionalDashboard(data);
         return;
     }
     $('#dashboard-title').textContent = 'Olá, ' + conta.nome.split(/\s+/)[0];
@@ -344,12 +342,74 @@ async function showDashboard(data) {
     $('#reputation').hidden = !recebidas.length;
     $('#client-review-list').replaceChildren(...recebidas.map(review =>
         element('p', `${review.nome} · ${review.nota} de 5${review.comentario ? ' · ' + review.comentario : ''}`, 'review-detail')));
-    invite.hidden = false;
-    renderProjects(projects);
-    renderInvite(professionals);
+}
+
+function openDashboard(data) {
+    const professional = data.conta.tipo === 'profissional';
+    const prefix = professional ? '' : 'client-';
+    const listId = professional ? 'professional-requests' : 'projects';
+    dashboardSession = { projects: 0, professionals: 0, account: 0, listId, professional };
+    for (const suffix of [professional ? 'new' : 'pending', 'active', 'finished']) {
+        $(`#${prefix}kpi-${suffix}`).textContent = '—';
+    }
+    $(`#${listId}`).replaceChildren();
+    $(`#${listId}-status`).textContent = professional ? 'Carregando pedidos…' : 'Carregando projetos…';
+
+    renderDashboard(data);
+    void loadDashboardProjects();
+    if (!professional) {
+        renderInvite([]);
+        invite.hidden = false;
+        $('#invite-help').textContent = 'Carregando profissionais…';
+        void loadInviteProfessionals();
+    }
+}
+
+async function loadDashboardProjects() {
+    const session = dashboardSession;
+    if (!session) return;
+    const request = ++session.projects;
+    const { listId, professional } = session;
+    const list = $(`#${listId}`);
+    const message = $(`#${listId}-status`);
+    list.setAttribute('aria-busy', 'true');
+    try {
+        const projects = await api('projetos');
+        if (dashboardSession !== session || session.projects !== request) return;
+        if (professional) projects.sort((a, b) => Number(b.estado === 'pendente') - Number(a.estado === 'pendente'));
+        renderProjects(projects, list, professional);
+        message.textContent = '';
+    } catch (error) {
+        if (dashboardSession === session && session.projects === request) message.textContent = error.message;
+    } finally {
+        if (dashboardSession === session && session.projects === request) list.removeAttribute('aria-busy');
+    }
+}
+
+async function loadInviteProfessionals() {
+    const session = dashboardSession;
+    if (!session || session.professional) return;
+    const request = ++session.professionals;
+    try {
+        const professionals = await api('profissionais');
+        if (dashboardSession === session && session.professionals === request) renderInvite(professionals);
+    } catch {
+        if (dashboardSession === session && session.professionals === request) {
+            $('#invite-help').textContent = 'Não foi possível carregar os profissionais. Recarregue a página para tentar novamente.';
+        }
+    }
+}
+
+async function refreshDashboardAccount() {
+    const session = dashboardSession;
+    if (!session) return;
+    const request = ++session.account;
+    const data = await api('conta');
+    if (dashboardSession === session && session.account === request) renderDashboard(data);
 }
 
 function showAuth() {
+    dashboardSession = undefined;
     account = undefined;
     $('#dashboard').hidden = true;
     $('#auth').hidden = false;
@@ -403,7 +463,7 @@ bindForm(professionalProfile, $('#profile-status'), async ({ regiao, whatsapp, s
     await api('perfil-profissional', { regiao, servicos, whatsapp, sobre });
     $('#profile-dialog').close();
     status.textContent = 'Perfil atualizado.';
-    await showDashboard(await api('conta'));
+    await refreshDashboardAccount();
 });
 $('#edit-professional').onclick = () => {
     renderProfessionalProfile(currentProfessionalProfile);
@@ -474,7 +534,7 @@ authForm.addEventListener('submit', async event => {
             ...(wizard && { perfil: signupProfile() }),
         });
         fields.senha.value = '';
-        await showDashboard(await api('conta'));
+        openDashboard(await api('conta'));
         const heading = account.tipo === 'profissional' ? $('#professional-title') : $('#dashboard-title');
         heading.tabIndex = -1;
         heading.focus();
@@ -493,19 +553,24 @@ authForm.addEventListener('submit', async event => {
     }
 });
 bindForm(invite, status, async ({ obra, profissional }) => {
+    const session = dashboardSession;
     const work = localWorks().find(item => item.id === obra);
     if (!work) throw new Error('Esta obra não está mais disponível neste navegador.');
     await api('projetos', { obra, profissional, nome: work.nome });
-    renderProjects(await api('projetos'));
+    if (dashboardSession !== session) return;
     status.textContent = 'Convite enviado.';
+    await loadDashboardProjects();
 });
 bindForm(projectForm, $('#dialog-status'), async fields => {
+    const session = dashboardSession;
     const { id, action } = selectedAction;
     await api(`projetos/${id}/${action}`, action === 'avaliar' ? { ...fields, nota: Number(fields.nota) } : {});
+    if (dashboardSession !== session) return;
     dialog.close();
     status.textContent = action === 'avaliar' ? 'Avaliação enviada.' : 'Projeto atualizado.';
-    try { await showDashboard(await api('conta')); }
-    catch (error) { status.textContent = error.message; }
+    void loadInviteProfessionals();
+    try { await Promise.all([loadDashboardProjects(), refreshDashboardAccount()]); }
+    catch (error) { if (dashboardSession === session) status.textContent = error.message; }
 });
 $('#dialog-cancel').onclick = () => dialog.close();
 $('#logout').onclick = async () => {
@@ -521,7 +586,7 @@ $('#professional-logout').onclick = $('#logout').onclick;
 
 authForm.elements.tipo.value = params.get('tipo') === 'profissional' ? 'profissional' : 'cliente';
 setMode(params.get('modo') === 'cadastro' ? 'cadastro' : 'login');
-api('conta').then(showDashboard).catch(error => {
+api('conta').then(openDashboard).catch(error => {
     if (!account) showAuth();
     if (error.status !== 401) status.textContent = error.message;
-});
+}).finally(() => { $('#account-loading').hidden = true; });

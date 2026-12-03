@@ -45,12 +45,13 @@
     </div></header>
     <main>
         <p id="account-status" class="hint-err" role="status"></p>
+        <p id="account-loading" class="muted" role="status">Carregando sua conta…</p>
         <section id="auth" class="auth" aria-labelledby="auth-title" hidden>
             <aside class="auth-art">
                 <span class="pill"><i></i><span id="auth-art-label"></span></span>
                 <h2 id="auth-art-title"></h2>
                 <ul id="auth-benefits"></ul>
-                <img id="auth-mascot" src="assets/dico_acenando.png" alt="" width="230">
+                <img id="auth-mascot" src="assets/dico_acenando.png" alt="" width="230" loading="lazy" decoding="async">
             </aside>
             <form id="auth-form" class="stack auth-form" novalidate>
                 <div class="seg" role="group" aria-label="Acesso à conta">
@@ -65,8 +66,8 @@
                     <fieldset class="auth-roles">
                         <legend class="lbl">Você é</legend>
                         <div class="opts roles">
-                            <label class="opt-card"><input type="radio" name="tipo" value="cliente" checked><span class="face"><span class="ck"></span><img src="assets/dico_com_projeto.png" alt=""><span><span class="t">Vou reformar</span><br><span class="d">Calcular e comprar</span></span></span></label>
-                            <label class="opt-card"><input type="radio" name="tipo" value="profissional"><span class="face"><span class="ck"></span><img src="assets/dico_construindo_anterior.png" alt=""><span><span class="t">Sou profissional</span><br><span class="d">Receber pedidos</span></span></span></label>
+                            <label class="opt-card"><input type="radio" name="tipo" value="cliente" checked><span class="face"><span class="ck"></span><img src="assets/dico_com_projeto.png" alt="" loading="lazy" decoding="async"><span><span class="t">Vou reformar</span><br><span class="d">Calcular e comprar</span></span></span></label>
+                            <label class="opt-card"><input type="radio" name="tipo" value="profissional"><span class="face"><span class="ck"></span><img src="assets/dico_construindo_anterior.png" alt="" loading="lazy" decoding="async"><span><span class="t">Sou profissional</span><br><span class="d">Receber pedidos</span></span></span></label>
                         </div>
                     </fieldset>
                     <label id="name-field" class="field" hidden><span class="lbl" id="name-label">Seu nome</span><input name="nome" maxlength="100" autocomplete="name" disabled></label>
@@ -108,6 +109,7 @@
             <div class="layout">
                 <section class="card" aria-labelledby="projects-title">
                     <div class="card-head"><h2 id="projects-title">Meus projetos</h2></div>
+                    <p id="projects-status" class="muted small project-list-status" role="status"></p>
                     <div id="projects" class="stack"></div>
                 </section>
                 <aside class="stack professional-sidebar">
@@ -141,6 +143,7 @@
             <div class="layout">
                 <section class="card" aria-labelledby="professional-requests-title">
                     <div class="card-head"><h2 id="professional-requests-title">Pedidos de orçamento</h2></div>
+                    <p id="professional-requests-status" class="muted small project-list-status" role="status"></p>
                     <div id="professional-requests" class="stack"></div>
                 </section>
                 <aside class="stack professional-sidebar">
@@ -215,7 +218,7 @@
     <footer class="site" id="auth-footer" hidden>
         <div class="ft">
             <div class="ft-brand">
-                <div class="ft-logo"><img src="assets/dico_icone_app.png" width="40" height="40" alt="">Dico</div>
+                <div class="ft-logo"><img src="assets/dico_icone_app.png" width="40" height="40" alt="" loading="lazy">Dico</div>
                 <p>Obra sem susto e sem desperdício: a conta certa antes da compra.</p>
                 <div class="ft-ods"><span>ODS 11</span><span>ODS 12</span><span>ODS 13</span></div>
             </div>
