@@ -55,7 +55,7 @@ function normalize(items) {
 function createServer({
   key = process.env.SERPAPI_API_KEY, fetcher = fetch,
   allowDemo = process.env.NODE_ENV !== 'production' && process.env.RENDER !== 'true',
-  dataFile, accountStore = openAccountStore({ dataFile }),
+  dataFile, accountStore = openAccountStore({ dataFile }), passwordRecovery,
 } = {}) {
   const app = express();
   const cache = new Map();
@@ -63,7 +63,7 @@ function createServer({
 
   app.use(express.json());
   app.use(express.static(join(__dirname, 'public')));
-  mountAccounts(app, accountStore);
+  mountAccounts(app, accountStore, passwordRecovery);
 
   app.get('/api/status', (req, res) => {
     res.json({ status: 'online', mensagem: 'API funcionando!' });

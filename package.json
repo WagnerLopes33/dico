@@ -2,7 +2,7 @@
   "name": "obrinha",
   "private": true,
   "scripts": {
-    "build": "node --check server.js && node --check accounts.js && node --check account-store.js && node --check postgres-account-store.js",
+    "build": "node --check server.js && node --check accounts.js && node --check account-store.js && node --check postgres-account-store.js && node --check password-recovery.js && node --check public/recuperar-senha.js",
     "db:migrate": "node server.js --migrate-accounts",
     "start": "node server.js",
     "test": "node --test"

@@ -13,6 +13,10 @@
 .auth-art img { position: relative; z-index: 1; margin-bottom: -4px; }
 
 .auth-form { gap: 20px; }
+.forgot-password { justify-self: start; padding-left: 0; }
+.password-recovery { max-width: 480px; margin: 32px auto; }
+.password-recovery .auth-actions a { justify-self: start; }
+#recovery-status:empty, #recovery-error:empty { position: absolute; }
 .auth-form .seg button { font-size: 14px; color: var(--suave); }
 .auth-form .seg button[aria-pressed="true"] { background: var(--papel); color: var(--floresta); box-shadow: 0 1px 3px rgba(19,58,44,.15); }
 .auth-fields, .auth-roles { min-width: 0; margin: 0; padding: 0; border: 0; }

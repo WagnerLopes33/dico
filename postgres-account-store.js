@@ -62,12 +62,7 @@ async function importAccounts(db, data) {
   for (const session of data.sessions) await insertSession(db, session);
 }
 
-async function migrateSchema(db, migrateLegacy) {
-  await db.query("SELECT pg_advisory_xact_lock(hashtext('dico_account_state'))");
-  await db.query('CREATE TABLE IF NOT EXISTS dico_schema_migrations (version integer PRIMARY KEY)');
-  const applied = await db.query('SELECT 1 FROM dico_schema_migrations WHERE version = 1');
-  if (applied.rowCount) return;
-
+async function migrateAccounts(db, migrateLegacy) {
   const { rows: [{ legacy }] } = await db.query("SELECT to_regclass('dico_account_state') IS NOT NULL AS legacy");
   if (legacy && !migrateLegacy) {
     throw Object.assign(new Error('Execute npm run db:migrate para migrar os dados existentes.'), {
@@ -92,7 +87,21 @@ async function migrateSchema(db, migrateLegacy) {
         FOR EACH STATEMENT EXECUTE FUNCTION dico_reject_legacy_writes();
     `);
   }
-  await db.query('INSERT INTO dico_schema_migrations (version) VALUES (1)');
+}
+
+async function migrateSchema(db, migrateLegacy) {
+  await db.query("SELECT pg_advisory_xact_lock(hashtext('dico_account_state'))");
+  await db.query('CREATE TABLE IF NOT EXISTS dico_schema_migrations (version integer PRIMARY KEY)');
+  const { rows } = await db.query('SELECT version FROM dico_schema_migrations');
+  const applied = new Set(rows.map(row => row.version));
+  if (!applied.has(1)) {
+    await migrateAccounts(db, migrateLegacy);
+    await db.query('INSERT INTO dico_schema_migrations (version) VALUES (1)');
+  }
+  if (!applied.has(2)) {
+    await db.query(readFileSync(join(__dirname, 'db', '002-dico-password-recovery.sql'), 'utf8'));
+    await db.query('INSERT INTO dico_schema_migrations (version) VALUES (2)');
+  }
 }
 
 function postgresAccountStore(connectionString, migrationUrl, { importFile, migrateLegacy }) {
@@ -165,10 +174,16 @@ function postgresAccountStore(connectionString, migrationUrl, { importFile, migr
   return {
     initialize,
     close: () => pool.end(),
-    async createSession(session, now, account) {
+    async createSession(session, now, account, passwordHash) {
       await initialize();
       return transaction(async db => {
-        if (account && !await insertAccount(db, account, true)) return false;
+        if (account) {
+          if (!await insertAccount(db, account, true)) return false;
+        } else {
+          const { rowCount } = await db.query('SELECT 1 FROM dico_accounts WHERE id = $1 AND hash = $2 FOR SHARE',
+            [session.user, passwordHash]);
+          if (!rowCount) return false;
+        }
         await db.query('DELETE FROM dico_sessions WHERE expires_at <= $1', [new Date(now)]);
         await insertSession(db, session);
         return true;
@@ -177,6 +192,33 @@ function postgresAccountStore(connectionString, migrationUrl, { importFile, migr
     async findLogin(email, tipo) {
       const { rows } = await query('SELECT id, nome, tipo, salt, hash FROM dico_accounts WHERE email = $1 AND tipo = $2', [email, tipo]);
       return rows[0];
+    },
+    async savePasswordReset(email, { hash, expires, requestedAt }, retryBefore) {
+      const { rowCount } = await query(`
+        UPDATE dico_accounts
+        SET reset_hash = $2, reset_expires_at = $3, reset_requested_at = $4
+        WHERE email = $1 AND (reset_requested_at IS NULL OR reset_requested_at <= $5)
+      `, [email, hash, new Date(expires), new Date(requestedAt), new Date(retryBefore)]);
+      return rowCount > 0;
+    },
+    async hasPasswordReset(hash, now) {
+      const { rowCount } = await query('SELECT 1 FROM dico_accounts WHERE reset_hash = $1 AND reset_expires_at > $2',
+        [hash, new Date(now)]);
+      return rowCount > 0;
+    },
+    async resetPassword(hash, credentials, now) {
+      await initialize();
+      return transaction(async db => {
+        const { rows: [account] } = await db.query(`
+          UPDATE dico_accounts SET salt = $2, hash = $3,
+            reset_hash = NULL, reset_expires_at = NULL, reset_requested_at = NULL
+          WHERE reset_hash = $1 AND reset_expires_at > $4
+          RETURNING id, tipo
+        `, [hash, credentials.salt, credentials.hash, new Date(now)]);
+        if (!account) return false;
+        await db.query('DELETE FROM dico_sessions WHERE account_id = $1', [account.id]);
+        return account.tipo;
+      });
     },
     async findSessionAccount(hash, now) {
       const { rows } = await query(`

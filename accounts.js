@@ -1,13 +1,24 @@
 const { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
+const { configurePasswordRecovery } = require('./password-recovery');
 
 const derive = promisify(scrypt);
 const lifetime = 7 * 24 * 60 * 60 * 1000;
+const resetLifetime = 30 * 60 * 1000;
+const resetCooldown = 2 * 60 * 1000;
+const recoveryWindow = 10 * 60 * 1000;
 const digest = token => createHash('sha256').update(token).digest('hex');
 const publicAccount = ({ id, nome, tipo }) => ({ id, nome, tipo });
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const emailOf = value => clean(value).toLowerCase();
+const validEmail = email => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const validPassword = value => typeof value === 'string' && value.length >= 8 && value.length <= 128;
 const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
+
+async function passwordCredentials(password) {
+  const salt = randomBytes(16).toString('hex');
+  return { salt, hash: (await derive(password, salt, 64)).toString('hex') };
+}
 
 function validProfile({ regiao, servicos, whatsapp, sobre } = {}) {
   const contact = clean(whatsapp);
@@ -29,15 +40,18 @@ class AccountError extends Error {
   }
 }
 
-function mountAccounts(app, store) {
+function mountAccounts(app, store, recovery = configurePasswordRecovery()) {
   const highlights = new Map(Object.entries(JSON.parse(process.env.DICO_DESTAQUES || '{}')));
+  const recoveryRequests = new Map();
+  let recoveryWindowEnds = 0;
   function fail(res, status, erro) { return res.status(status).json({ erro }); }
   async function setSession(res, account, register = false) {
     const token = randomBytes(32).toString('hex');
     const now = Date.now();
     const session = { hash: digest(token), user: account.id, expires: now + lifetime };
-    if (!await store.createSession(session, now, register ? account : undefined)) {
-      return fail(res, 409, 'Este e-mail já está cadastrado.');
+    if (!await store.createSession(session, now, register ? account : undefined, account.hash)) {
+      return register ? fail(res, 409, 'Este e-mail já está cadastrado.')
+        : fail(res, 401, 'E-mail, senha ou perfil incorreto.');
     }
     res.cookie('dico_session', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: lifetime });
     res.json({ conta: publicAccount(account) });
@@ -62,16 +76,14 @@ function mountAccounts(app, store) {
     const { nome, tipo, email, senha, perfil } = req.body || {};
     const address = emailOf(email);
     if (!clean(nome) || clean(nome).length > 100 || !['cliente', 'profissional'].includes(tipo) ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.length > 254 ||
-        typeof senha !== 'string' || senha.length < 8 || senha.length > 128) {
+        !validEmail(address) || !validPassword(senha)) {
       return fail(res, 400, 'Confira o nome, o e-mail e a senha de 8 a 128 caracteres.');
     }
     const professional = tipo === 'profissional';
     const parsedProfile = professional && validProfile(perfil || {});
     if (professional && !parsedProfile) return fail(res, 400, profileError);
-    const salt = randomBytes(16).toString('hex');
-    const hash = (await derive(senha, salt, 64)).toString('hex');
-    const account = { id: randomUUID(), nome: clean(nome), tipo, email: address, salt, hash, ...(parsedProfile && { perfil: parsedProfile }) };
+    const credentials = await passwordCredentials(senha);
+    const account = { id: randomUUID(), nome: clean(nome), tipo, email: address, ...credentials, ...(parsedProfile && { perfil: parsedProfile }) };
     await setSession(res, account, true);
   });
   app.post('/api/dico/login', async (req, res) => {
@@ -81,6 +93,54 @@ function mountAccounts(app, store) {
     const hash = await derive(senha, account?.salt || 'dico-login', 64);
     if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, 'hex'))) return fail(res, 401, 'E-mail, senha ou perfil incorreto.');
     await setSession(res, account);
+  });
+  app.get('/api/dico/recuperar-senha', (req, res) => {
+    res.json({ demonstracao: !recovery });
+  });
+  app.post('/api/dico/recuperar-senha', (req, res) => {
+    const email = emailOf(req.body?.email);
+    if (!validEmail(email)) return fail(res, 400, 'Informe um e-mail válido.');
+    if (!recovery) return fail(res, 503, 'A recuperação de senha está indisponível no momento.');
+
+    const now = Date.now();
+    if (now >= recoveryWindowEnds) {
+      recoveryRequests.clear();
+      recoveryWindowEnds = now + recoveryWindow;
+    }
+    const attempts = recoveryRequests.get(req.ip) || 0;
+    if (attempts >= 60 || (!attempts && recoveryRequests.size >= 10000)) {
+      res.set('Retry-After', String(Math.ceil((recoveryWindowEnds - now) / 1000)));
+      return fail(res, 429, 'Muitas solicitações. Aguarde alguns minutos e tente novamente.');
+    }
+    recoveryRequests.set(req.ip, attempts + 1);
+
+    res.status(202).json({ mensagem: 'Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.' });
+    sendPasswordReset(email, now).catch(() => console.error('Falha ao preparar a recuperação de senha.'));
+  });
+  async function sendPasswordReset(email, now) {
+    const token = randomBytes(32).toString('hex');
+    const hash = digest(token);
+    const reset = { hash, expires: now + resetLifetime, requestedAt: now };
+    if (!await store.savePasswordReset(email, reset, now - resetCooldown)) return;
+    try {
+      await recovery(email, token);
+    } catch {
+      console.error('Falha no envio do e-mail de recuperação de senha.');
+    }
+  }
+  app.post('/api/dico/redefinir-senha', async (req, res) => {
+    if (!recovery) return fail(res, 503, 'A recuperação de senha está indisponível no momento.');
+    const { token, senha } = req.body || {};
+    const invalidLink = 'Este link é inválido, já foi usado ou expirou. Solicite um novo.';
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return fail(res, 400, invalidLink);
+    if (!validPassword(senha)) return fail(res, 400, 'Escolha uma senha de 8 a 128 caracteres.');
+
+    const hash = digest(token);
+    if (!await store.hasPasswordReset(hash, Date.now())) return fail(res, 400, invalidLink);
+    const credentials = await passwordCredentials(senha);
+    const tipo = await store.resetPassword(hash, credentials, Date.now());
+    if (!tipo) return fail(res, 400, invalidLink);
+    res.json({ tipo });
   });
   app.get('/api/dico/profissionais', async (req, res) => {
     const accounts = await store.listProfessionals();

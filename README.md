@@ -14,6 +14,22 @@ Para atualizar a configuração do Neon, execute `neon deploy` com Node.js 20.19
 
 O VLibras é carregado do serviço oficial e requer acesso à internet.
 
+### Recuperação de senha
+
+Enquanto o envio estiver sem configuração, **Esqueci minha senha** abre a demonstração para clientes e profissionais. Use um e-mail fictício, simule a abertura do link e confirme uma senha de teste. A demonstração roda no navegador, sem enviar e-mail ou alterar a conta.
+
+Com o envio ativado, o link vence em 30 minutos. Uma nova solicitação pode ser enviada após dois minutos e substitui o link anterior. Depois da troca de senha, as sessões anteriores daquela conta são encerradas.
+
+Para ativar o envio, verifique o domínio remetente no [Resend](https://resend.com/docs/dashboard/domains/introduction). Mantenha o rastreamento de cliques desativado para os links de recuperação. Defina as variáveis abaixo no ambiente do servidor ou no `.env` local e reinicie o Dico.
+
+| Variável | Valor |
+| --- | --- |
+| `RESEND_API_KEY` | Chave de envio do Resend. |
+| `DICO_EMAIL_FROM` | Remetente do domínio verificado, por exemplo `Dico <contato@seudominio.com.br>`. |
+| `DICO_PUBLIC_URL` | Endereço do Dico que será usado no link, por exemplo `https://dico.seudominio.com.br`. Para testes no mesmo computador, use `http://localhost:3000`. |
+
+O servidor aplica a migração de recuperação ao iniciar com Postgres. `npm test` verifica o fluxo com envio simulado. Para conferir a entrega real, solicite a recuperação de uma conta de teste cujo e-mail você possa acessar.
+
 ### Destaque na rede de profissionais
 
 O profissional preenche a região, os serviços e o WhatsApp opcional no próprio painel. Para ativar o destaque após a confirmação do pagamento, configure `DICO_DESTAQUES` no ambiente do servidor com um objeto JSON que mapeia e-mails em minúsculas para datas de expiração ISO 8601, por exemplo `{"profissional@example.com":"2030-01-01T00:00:00Z"}`. Reinicie o servidor após alterar a configuração. Retire a entrada para revogar o destaque. A cobrança é externa ao site.

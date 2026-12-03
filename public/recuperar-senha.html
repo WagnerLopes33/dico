@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Recuperar senha — Dico</title>
+    <link rel="icon" href="assets/dico_icone_app.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="conta.css">
+    <script src="recuperar-senha.js" defer></script>
+</head>
+<body>
+    <header><div class="bar">
+        <a class="logo" href="index.html" aria-label="Dico, ir para o início">
+            <img src="assets/dico_icone_app.png" alt="" width="36" height="36">Dico
+        </a>
+    </div></header>
+    <main>
+        <section class="card stack auth-form password-recovery" aria-labelledby="recovery-title">
+            <div>
+                <h1 id="recovery-title" tabindex="-1">Recuperar senha</h1>
+                <p class="muted" id="recovery-description"></p>
+            </div>
+            <p id="recovery-demo" class="auth-fee small" hidden><strong>Modo demonstração</strong>Use dados fictícios. Nenhum e-mail será enviado e nenhuma senha será alterada.</p>
+            <noscript>Ative o JavaScript para recuperar sua senha.</noscript>
+            <form id="request-reset" class="stack" method="post" hidden>
+                <label class="field"><span class="lbl">E-mail</span><input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="voce@email.com"></label>
+                <button class="btn btn-primary" type="submit">Enviar link</button>
+            </form>
+            <form id="reset-password" class="stack" method="post" hidden>
+                <label class="field"><span class="lbl">Nova senha</span><input type="password" name="senha" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Mínimo de 8 caracteres"></label>
+                <label class="field"><span class="lbl">Confirme a nova senha</span><input type="password" name="confirmacao" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+                <button class="btn btn-primary" type="submit">Salvar nova senha</button>
+            </form>
+            <p id="recovery-status" role="status"></p>
+            <p id="recovery-error" class="hint-err" role="alert"></p>
+            <button class="btn btn-primary" type="button" id="simulate-link" hidden>Simular abertura do link</button>
+            <div class="auth-actions">
+                <a class="btn-ghost" id="request-again" href="recuperar-senha.html" hidden>Solicitar novo link</a>
+                <a class="btn-ghost" id="return-to-login" href="conta.html">Voltar para entrar</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

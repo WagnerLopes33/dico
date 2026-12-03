@@ -118,6 +118,8 @@ function renderAuth() {
     fields.senha.autocomplete = register ? 'new-password' : 'current-password';
     fields.senha.minLength = register ? 8 : 0;
     fields.senha.placeholder = register ? 'Mínimo de 8 caracteres' : 'Sua senha';
+    $('#forgot-password').hidden = register;
+    $('#forgot-password').href = 'recuperar-senha.html?tipo=' + fields.tipo.value;
     const notice = register && (!pro || step === 3);
     $('#signup-notice').hidden = !notice;
     fields.ciente.disabled = !notice;

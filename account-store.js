@@ -32,11 +32,13 @@ function fileStore(file) {
     return { total, media: total ? reviews.reduce((sum, review) => sum + review.nota, 0) / total : null };
   }
   return {
-    createSession(session, now, account) {
+    createSession(session, now, account, passwordHash) {
       return change(next => {
         if (account) {
           if (next.accounts.some(item => item.email === account.email)) return false;
           next.accounts.push(account);
+        } else if (!next.accounts.some(item => item.id === session.user && item.hash === passwordHash)) {
+          return false;
         }
         next.sessions = next.sessions.filter(item => item.expires > now);
         next.sessions.push(session);
@@ -44,6 +46,26 @@ function fileStore(file) {
       });
     },
     findLogin: (email, tipo) => read().accounts.find(account => account.email === email && account.tipo === tipo),
+    savePasswordReset(email, reset, retryBefore) {
+      return change(next => {
+        const account = next.accounts.find(item => item.email === email);
+        if (!account || account.passwordReset?.requestedAt > retryBefore) return false;
+        account.passwordReset = reset;
+        return true;
+      });
+    },
+    hasPasswordReset: (hash, now) => read().accounts.some(item =>
+      item.passwordReset?.hash === hash && item.passwordReset.expires > now),
+    resetPassword(hash, credentials, now) {
+      return change(next => {
+        const account = next.accounts.find(item => item.passwordReset?.hash === hash && item.passwordReset.expires > now);
+        if (!account) return false;
+        Object.assign(account, credentials);
+        delete account.passwordReset;
+        next.sessions = next.sessions.filter(item => item.user !== account.id);
+        return account.tipo;
+      });
+    },
     findSessionAccount(hash, now) {
       const session = read().sessions.find(item => item.hash === hash && item.expires > now);
       return session && read().accounts.find(account => account.id === session.user);

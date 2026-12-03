@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, normalize } from './server.js';
+import { openAccountStore } from './account-store.js';
+import { configurePasswordRecovery } from './password-recovery.js';
 
 test('normaliza ofertas, remove preços inválidos, usados, duplicados e links inseguros', () => {
   const offer = { title: 'Argamassa 20 kg', source: 'Loja', extracted_price: 30, product_link: 'https://example.com/item' };
@@ -21,6 +25,85 @@ async function running(t, options) {
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
   return `http://127.0.0.1:${server.address().port}`;
 }
+
+test('anuncia a demonstração e bloqueia operações de recuperação sem envio configurado', async t => {
+  const base = await running(t, { accountStore: {}, passwordRecovery: null });
+  const recovery = `${base}/api/dico/recuperar-senha`;
+  assert.deepEqual(await (await fetch(recovery)).json(), { demonstracao: true });
+  const post = (url, body) => fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal((await post(recovery, { email: 'teste@example.com' })).status, 503);
+  assert.equal((await post(`${base}/api/dico/redefinir-senha`, { token: 'a'.repeat(64), senha: 'senha-teste' })).status, 503);
+});
+
+test('recupera a senha de clientes e profissionais e invalida links e sessões', { timeout: 10000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'dico-recovery-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dataFile = join(dir, 'dados.json');
+  const accountStore = openAccountStore({ dataFile });
+  const sent = new EventEmitter();
+  const emails = [];
+  const passwordRecovery = configurePasswordRecovery({
+    baseUrl: 'https://dico.example.com', apiKey: 'fake-key', from: 'Dico <dico@example.com>',
+    fetcher: async (url, options) => {
+      const email = JSON.parse(options.body);
+      emails.push({ url, ...email });
+      sent.emit('email', email);
+      return new Response(null, { status: 200 });
+    },
+  });
+  const base = await running(t, { accountStore, passwordRecovery });
+  assert.deepEqual(await (await fetch(`${base}/api/dico/recuperar-senha`)).json(), { demonstracao: false });
+  const post = (path, body) => fetch(`${base}/api/dico/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Host: 'outro.example.com' }, body: JSON.stringify(body),
+  });
+  const access = cookie => fetch(`${base}/api/dico/conta`, { headers: { Cookie: cookie } });
+  const unknown = await post('recuperar-senha', { email: 'inexistente@example.com' });
+  assert.equal(unknown.status, 202);
+  const genericResponse = await unknown.json();
+
+  for (const tipo of ['cliente', 'profissional']) {
+    const email = `${tipo}@example.com`;
+    const senha = 'senha-antiga';
+    const registration = await post('cadastro', {
+      nome: 'Pessoa teste', tipo, email, senha,
+      ...(tipo === 'profissional' && { perfil: { regiao: 'São Paulo', servicos: ['pintura'], whatsapp: '11987654321' } }),
+    });
+    assert.equal(registration.status, 200);
+    const cookie = registration.headers.get('set-cookie').split(';')[0];
+    assert.equal((await access(cookie)).status, 200);
+
+    const expiredToken = 'a'.repeat(64);
+    const hash = createHash('sha256').update(expiredToken).digest('hex');
+    await accountStore.savePasswordReset(email, { hash, expires: Date.now() - 1000, requestedAt: 0 }, 0);
+    assert.equal((await post('redefinir-senha', { token: expiredToken, senha: 'senha-nova' })).status, 400);
+
+    const delivery = once(sent, 'email');
+    const request = await post('recuperar-senha', { email: email.toUpperCase() });
+    assert.equal(request.status, 202);
+    assert.deepEqual(await request.json(), genericResponse);
+    const [mail] = await delivery;
+    assert.deepEqual(mail.to, [email]);
+    assert.equal(emails.at(-1).url, 'https://api.resend.com/emails');
+    const link = new URL(mail.text.match(/https:\/\/\S+/)[0]);
+    assert.equal(link.origin + link.pathname, 'https://dico.example.com/recuperar-senha.html');
+    const token = new URLSearchParams(link.hash.slice(1)).get('token');
+    assert.match(token, /^[a-f0-9]{64}$/);
+    assert.ok(!(await readFile(dataFile, 'utf8')).includes(token));
+    const repeated = await post('recuperar-senha', { email });
+    assert.deepEqual(await repeated.json(), genericResponse);
+
+    assert.equal((await post('redefinir-senha', { token, senha: 'curta' })).status, 400);
+    const attempts = await Promise.all([1, 2].map(() => post('redefinir-senha', { token, senha: 'senha-nova' })));
+    assert.deepEqual(attempts.map(attempt => attempt.status).sort(), [200, 400]);
+    assert.deepEqual(await attempts.find(attempt => attempt.ok).json(), { tipo });
+    assert.equal((await access(cookie)).status, 401);
+    assert.equal((await post('login', { email, senha, tipo })).status, 401);
+    assert.equal((await post('login', { email, senha: 'senha-nova', tipo })).status, 200);
+  }
+  assert.deepEqual(emails.map(mail => mail.to[0]), ['cliente@example.com', 'profissional@example.com']);
+});
 
 test('restringe o projeto aos participantes e libera as avaliações após a conclusão', async t => {
   const previousHighlights = process.env.DICO_DESTAQUES;
