@@ -32,7 +32,9 @@ O servidor aplica a migração de recuperação ao iniciar com Postgres. `npm te
 
 ### Destaque na rede de profissionais
 
-O profissional preenche a região, os serviços e o WhatsApp opcional no próprio painel. Para ativar o destaque após a confirmação do pagamento, configure `DICO_DESTAQUES` no ambiente do servidor com um objeto JSON que mapeia e-mails em minúsculas para datas de expiração ISO 8601, por exemplo `{"profissional@example.com":"2030-01-01T00:00:00Z"}`. Reinicie o servidor após alterar a configuração. Retire a entrada para revogar o destaque. A cobrança é externa ao site.
+No painel profissional, selecione **Assinar destaque** e confirme. Durante 30 dias, o perfil aparece na seção **Em destaque** da rede de profissionais quando atende aos filtros da busca. Use **Cancelar assinatura** no painel para retirar o destaque e manter o perfil na busca normal. A assinatura demonstrativa é salva na conta e funciona sem cobrança ou renovação automática.
+
+Para destaques gerenciados pelo Dico, `DICO_DESTAQUES` aceita um objeto JSON que mapeia e-mails em minúsculas para datas de expiração ISO 8601, por exemplo `{"profissional@example.com":"2030-01-01T00:00:00Z"}`. Reinicie o servidor após alterar a configuração. Enquanto a entrada estiver ativa, o painel exibe o destaque como gerenciado pelo Dico.
 
 ## Pesquisa de preços
 

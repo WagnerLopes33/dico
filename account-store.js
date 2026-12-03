@@ -83,6 +83,14 @@ function fileStore(file) {
         account.perfil = { ...account.perfil, ...perfil };
       });
     },
+    setDemoHighlight(id, now, expires) {
+      return change(next => {
+        const account = next.accounts.find(item => item.id === id);
+        if (expires === null) delete account.destaqueDemoAte;
+        else if (!(account.destaqueDemoAte > now)) account.destaqueDemoAte = expires;
+        return account.destaqueDemoAte ?? null;
+      });
+    },
     deleteSession: hash => change(next => { next.sessions = next.sessions.filter(item => item.hash !== hash); }),
     listProjects: id => read().projects.filter(project => [project.cliente, project.profissional].includes(id)).map(project => {
       const { id: otherId, nome, tipo } = read().accounts.find(account =>

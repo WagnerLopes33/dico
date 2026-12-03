@@ -53,6 +53,7 @@
 .professional-highlight.active h3 { color: var(--floresta); }
 .professional-highlight ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .professional-highlight li::before { content: "✓"; margin-right: 8px; color: var(--verde); font-weight: 700; }
+#highlight-feedback:empty, #highlight-error:empty { position: absolute; }
 #professional-preview { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--linha); border-radius: 14px; overflow-wrap: anywhere; }
 .profile-account-email { overflow-wrap: anywhere; }
 #professional-reviews[open] summary, .dashboard-reviews[open] summary { margin-bottom: 12px; }

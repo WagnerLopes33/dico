@@ -52,11 +52,17 @@ function insertSession(db, { hash, user, expires }) {
     [hash, user, new Date(expires)]);
 }
 
-async function importAccounts(db, data) {
+async function importAccounts(db, data, { includeDemoHighlight = false } = {}) {
   if (!['accounts', 'projects', 'reviews', 'sessions'].every(key => Array.isArray(data?.[key]))) {
     throw Object.assign(new Error('Formato de dados inválido.'), { code: 'DICO_IMPORT_INVALID_DATA' });
   }
-  for (const account of data.accounts) await insertAccount(db, account);
+  for (const account of data.accounts) {
+    await insertAccount(db, account);
+    if (includeDemoHighlight && account.tipo === 'profissional' && Number.isFinite(account.destaqueDemoAte)) {
+      await db.query('UPDATE dico_accounts SET demo_highlight_until = $2 WHERE id = $1',
+        [account.id, new Date(account.destaqueDemoAte)]);
+    }
+  }
   for (const project of data.projects) await insertProject(db, project);
   for (const review of data.reviews) await insertReview(db, review);
   for (const session of data.sessions) await insertSession(db, session);
@@ -101,6 +107,10 @@ async function migrateSchema(db, migrateLegacy) {
   if (!applied.has(2)) {
     await db.query(readFileSync(join(__dirname, 'db', '002-dico-password-recovery.sql'), 'utf8'));
     await db.query('INSERT INTO dico_schema_migrations (version) VALUES (2)');
+  }
+  if (!applied.has(3)) {
+    await db.query(readFileSync(join(__dirname, 'db', '003-dico-demo-highlight.sql'), 'utf8'));
+    await db.query('INSERT INTO dico_schema_migrations (version) VALUES (3)');
   }
 }
 
@@ -150,7 +160,7 @@ function postgresAccountStore(connectionString, migrationUrl, { importFile, migr
         if (occupied) {
           throw Object.assign(new Error('O Postgres já contém registros.'), { code: 'DICO_IMPORT_TARGET_NOT_EMPTY' });
         }
-        await importAccounts(db, JSON.parse(readFileSync(importFile, 'utf8')));
+        await importAccounts(db, JSON.parse(readFileSync(importFile, 'utf8')), { includeDemoHighlight: true });
       }, migrations);
       await pool.query('SELECT 1 FROM dico_accounts LIMIT 1');
     } finally {
@@ -222,7 +232,7 @@ function postgresAccountStore(connectionString, migrationUrl, { importFile, migr
     },
     async findSessionAccount(hash, now) {
       const { rows } = await query(`
-        SELECT a.id, a.nome, a.tipo, a.email, ${profileColumns}
+        SELECT a.id, a.nome, a.tipo, a.email, a.demo_highlight_until AS "destaqueDemoAte", ${profileColumns}
         FROM dico_sessions s JOIN dico_accounts a ON a.id = s.account_id
         LEFT JOIN dico_professional_profiles p ON p.account_id = a.id
         WHERE s.hash = $1 AND s.expires_at > $2
@@ -231,7 +241,8 @@ function postgresAccountStore(connectionString, migrationUrl, { importFile, migr
     },
     async listProfessionals() {
       const { rows } = await query(`
-        SELECT a.id, a.nome, a.tipo, a.email, ${profileColumns}, row_to_json(rating) AS avaliacao
+        SELECT a.id, a.nome, a.tipo, a.email, a.demo_highlight_until AS "destaqueDemoAte", ${profileColumns},
+          row_to_json(rating) AS avaliacao
         FROM dico_accounts a LEFT JOIN dico_professional_profiles p ON p.account_id = a.id
         CROSS JOIN LATERAL (${ratingColumns}) rating
         WHERE a.tipo = 'profissional' ORDER BY a.ordinal
@@ -248,6 +259,15 @@ function postgresAccountStore(connectionString, migrationUrl, { importFile, migr
     async updateProfile(id, perfil) {
       await initialize();
       await saveProfile(pool, id, perfil);
+    },
+    async setDemoHighlight(id, now, expires) {
+      const { rows: [account] } = await query(`
+        UPDATE dico_accounts SET demo_highlight_until = CASE
+          WHEN $3::timestamptz IS NOT NULL AND demo_highlight_until > $2 THEN demo_highlight_until
+          ELSE $3 END
+        WHERE id = $1 RETURNING demo_highlight_until
+      `, [id, new Date(now), expires === null ? null : new Date(expires)]);
+      return account.demo_highlight_until;
     },
     deleteSession: hash => query('DELETE FROM dico_sessions WHERE hash = $1', [hash]),
     async listProjects(id) {

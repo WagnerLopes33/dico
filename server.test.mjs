@@ -105,6 +105,50 @@ test('recupera a senha de clientes e profissionais e invalida links e sessões',
   assert.deepEqual(emails.map(mail => mail.to[0]), ['cliente@example.com', 'profissional@example.com']);
 });
 
+test('profissional ativa e cancela o destaque demonstrativo no painel e na busca', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'dico-highlight-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dataFile = join(dir, 'dados.json');
+  const base = await running(t, { dataFile });
+  const call = (server, path, body, cookie) => fetch(`${server}/api/dico/${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  async function register(tipo, perfil) {
+    const result = await call(base, 'cadastro', { nome: tipo, tipo, email: `${tipo}@example.test`, senha: 'senha-teste', perfil });
+    assert.equal(result.status, 200);
+    return result.headers.get('set-cookie').split(';')[0];
+  }
+
+  const path = 'destaque-profissional';
+  assert.equal((await call(base, path, { ativo: true })).status, 401);
+  const client = await register('cliente');
+  assert.equal((await call(base, path, { ativo: true }, client)).status, 403);
+  const pro = await register('profissional', { regiao: 'São Paulo', servicos: ['pintura'], whatsapp: '11987654321' });
+  assert.equal((await call(base, path, { ativo: 'true' }, pro)).status, 400);
+
+  const before = Date.now();
+  const activation = await call(base, path, { ativo: true }, pro);
+  assert.equal(activation.status, 200);
+  const active = await activation.json();
+  assert.equal(active.destaque, true);
+  assert.equal(active.destaqueGerenciado, false);
+  const duration = 30 * 24 * 60 * 60 * 1000;
+  assert.ok(Date.parse(active.destaqueAte) >= before + duration && Date.parse(active.destaqueAte) <= Date.now() + duration);
+  assert.deepEqual(await (await call(base, path, { ativo: true }, pro)).json(), active);
+  const [featured] = await (await call(base, 'profissionais')).json();
+  assert.equal(featured.destaque, true);
+
+  const reloaded = await running(t, { dataFile });
+  const panel = await (await call(reloaded, 'conta', undefined, pro)).json();
+  assert.equal(panel.destaqueAte, active.destaqueAte);
+  const cancelled = await call(reloaded, path, { ativo: false }, pro);
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual(await cancelled.json(), { destaque: false, destaqueAte: null, destaqueGerenciado: false });
+  assert.deepEqual(await (await call(reloaded, 'profissionais')).json(), [{ ...featured, destaque: false }]);
+});
+
 test('restringe o projeto aos participantes e libera as avaliações após a conclusão', async t => {
   const previousHighlights = process.env.DICO_DESTAQUES;
   process.env.DICO_DESTAQUES = JSON.stringify({ 'pintor@example.com': new Date(Date.now() + 600_000).toISOString() });
@@ -144,6 +188,7 @@ test('restringe o projeto aos participantes e libera as avaliações após a con
   assert.equal((await call('perfil-profissional', perfil, client.cookie)).status, 403);
   assert.equal((await call('perfil-profissional', { ...perfil, whatsapp: '' }, professional.cookie)).status, 400);
   assert.equal((await call('perfil-profissional', { ...perfil, whatsapp: '(11) 98765-4321', destaque: false }, professional.cookie)).status, 200);
+  assert.equal((await call('destaque-profissional', { ativo: false }, professional.cookie)).status, 409);
   const ownProfile = await (await call('conta', undefined, professional.cookie)).json();
   assert.equal(ownProfile.conta.email, 'pintor@example.com');
   assert.equal(ownProfile.perfil.whatsapp, perfil.whatsapp);

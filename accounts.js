@@ -7,6 +7,7 @@ const lifetime = 7 * 24 * 60 * 60 * 1000;
 const resetLifetime = 30 * 60 * 1000;
 const resetCooldown = 2 * 60 * 1000;
 const recoveryWindow = 10 * 60 * 1000;
+const highlightLifetime = 30 * 24 * 60 * 60 * 1000;
 const digest = token => createHash('sha256').update(token).digest('hex');
 const publicAccount = ({ id, nome, tipo }) => ({ id, nome, tipo });
 const clean = value => typeof value === 'string' ? value.trim() : '';
@@ -63,9 +64,12 @@ function mountAccounts(app, store, recovery = configurePasswordRecovery()) {
   function professionalProfile(account) {
     return { regiao: '', servicos: [], whatsapp: '', ...account.perfil };
   }
-  function highlighted(account) {
-    const expires = highlights.get(account.email);
-    return typeof expires === 'string' && Date.parse(expires) > Date.now();
+  function highlightStatus(account, now = Date.now()) {
+    const managedUntil = highlights.get(account.email);
+    const destaqueGerenciado = typeof managedUntil === 'string' && Date.parse(managedUntil) > now;
+    const demoUntil = new Date(account.destaqueDemoAte);
+    const destaqueAte = destaqueGerenciado ? managedUntil : demoUntil.getTime() > now ? demoUntil.toISOString() : null;
+    return { destaque: destaqueAte !== null, destaqueAte, destaqueGerenciado };
   }
   app.use('/api/dico', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -146,7 +150,7 @@ function mountAccounts(app, store, recovery = configurePasswordRecovery()) {
     const accounts = await store.listProfessionals();
     res.json(accounts.map(account => ({
       ...publicAccount(account), ...professionalProfile(account),
-      avaliacao: account.avaliacao, destaque: highlighted(account),
+      avaliacao: account.avaliacao, destaque: highlightStatus(account).destaque,
     })));
   });
   app.use('/api/dico', async (req, res, next) => {
@@ -164,8 +168,7 @@ function mountAccounts(app, store, recovery = configurePasswordRecovery()) {
     const media = total ? recebidas.reduce((sum, review) => sum + review.nota, 0) / total : null;
     const profile = professional ? {
       perfil: professionalProfile(req.account),
-      destaque: highlighted(req.account),
-      destaqueAte: highlighted(req.account) ? highlights.get(req.account.email) : null,
+      ...highlightStatus(req.account),
     } : {};
     const conta = { ...publicAccount(req.account), ...(professional && { email: req.account.email }) };
     res.json({ conta, avaliacao: { total, media }, recebidas, ...profile });
@@ -176,6 +179,21 @@ function mountAccounts(app, store, recovery = configurePasswordRecovery()) {
     if (!perfil) return fail(res, 400, profileError);
     await store.updateProfile(req.account.id, perfil);
     res.json({ perfil });
+  });
+  app.post('/api/dico/destaque-profissional', async (req, res) => {
+    const account = req.account;
+    if (account.tipo !== 'profissional') return fail(res, 403, 'Esta opção é exclusiva para profissionais.');
+    const { ativo } = req.body || {};
+    if (typeof ativo !== 'boolean') return fail(res, 400, 'Informe se deseja ativar ou cancelar o destaque.');
+
+    const now = Date.now();
+    if (highlightStatus(account, now).destaqueGerenciado) return fail(res, 409, 'O destaque desta conta é gerenciado pelo Dico.');
+    const perfil = professionalProfile(account);
+    if (ativo && (!perfil.regiao || !perfil.servicos.length)) {
+      return fail(res, 409, 'Informe sua região e seus serviços em Editar perfil para ativar o destaque.');
+    }
+    const destaqueDemoAte = await store.setDemoHighlight(account.id, now, ativo ? now + highlightLifetime : null);
+    res.json(highlightStatus({ ...account, destaqueDemoAte }));
   });
   app.post('/api/dico/sair', async (req, res) => {
     await store.deleteSession(sessionHash(req));

@@ -4,6 +4,9 @@ const invite = $('#invite');
 const professionalProfile = $('#professional-profile');
 const projectForm = $('#project-form');
 const dialog = $('#project-dialog');
+const highlightDialog = $('#highlight-dialog');
+const highlightForm = $('#highlight-form');
+const highlightAction = $('#highlight-action');
 const status = $('#account-status');
 const params = new URLSearchParams(location.search);
 let mode = 'login';
@@ -289,15 +292,27 @@ function renderDashboardRating(prefix, avaliacao) {
     $(`#${prefix}kpi-reviews`).textContent = avaliacao.total ? avaliacao.total + (avaliacao.total === 1 ? ' avaliação' : ' avaliações') : 'Sem avaliações ainda';
 }
 
-function renderProfessionalDashboard({ conta, avaliacao, recebidas, perfil, destaque, destaqueAte }, projects) {
-    $('#professional-title').textContent = 'Olá, ' + conta.nome.split(/\s+/)[0];
+function renderProfessionalHighlight({ destaque, destaqueAte, destaqueGerenciado }) {
     const visibility = $('#professional-visibility');
     visibility.className = 'badge ' + (destaque ? 'b-or' : 'b-ok');
     visibility.textContent = destaque ? '★ Destaque ativo' : 'Perfil visível para clientes';
-    renderDashboardRating('', avaliacao);
     $('#professional-highlight').classList.toggle('active', destaque);
     $('#professional-highlight-title').textContent = destaque ? 'Você está no topo da sua região' : 'Apareça primeiro para quem reforma';
     $('#professional-highlight-expiry').textContent = destaqueAte ? 'Ativo até ' + new Date(destaqueAte).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '';
+    $('#highlight-plan').textContent = destaqueGerenciado ? 'Destaque gerenciado pelo Dico' : 'Assinatura mensal demonstrativa · sem cobrança';
+    highlightAction.hidden = destaqueGerenciado;
+    highlightAction.classList.toggle('btn-primary', !destaque);
+    highlightAction.classList.toggle('btn-sec', destaque);
+    highlightAction.textContent = destaque ? 'Cancelar assinatura' : 'Assinar destaque';
+    highlightAction.dataset.ativo = String(!destaque);
+}
+
+function renderProfessionalDashboard(data, projects) {
+    const { conta, avaliacao, recebidas, perfil } = data;
+    $('#professional-title').textContent = 'Olá, ' + conta.nome.split(/\s+/)[0];
+    renderDashboardRating('', avaliacao);
+    $('#highlight-feedback').textContent = '';
+    renderProfessionalHighlight(data);
     currentProfessionalProfile = perfil;
     renderProfessionalPreview(perfil, avaliacao);
     $('#professional-email').textContent = conta.email;
@@ -396,7 +411,32 @@ $('#edit-professional').onclick = () => {
     $('#profile-dialog').showModal();
 };
 $('#cancel-professional-edit').onclick = () => $('#profile-dialog').close();
-$('#highlight-details').onclick = () => $('#highlight-dialog').showModal();
+highlightAction.onclick = () => {
+    const activate = highlightAction.dataset.ativo === 'true';
+    highlightForm.elements.ativo.value = String(activate);
+    $('#highlight-dialog-title').textContent = activate ? 'Assinar destaque' : 'Cancelar o destaque?';
+    $('#highlight-description').textContent = activate
+        ? 'Por 30 dias, seu perfil aparecerá no topo da busca da sua região com a etiqueta “Destaque”. Você pode cancelar a qualquer momento.'
+        : 'Seu perfil continua visível na busca, mas sai do grupo “Em destaque”. Você pode assinar de novo quando quiser.';
+    $('#highlight-demo-details').hidden = !activate;
+    $('#highlight-region').textContent = currentProfessionalProfile.regiao || 'Região não informada';
+    $('#highlight-submit').textContent = activate ? 'Confirmar assinatura' : 'Cancelar destaque';
+    $('#highlight-error').textContent = '';
+    $('#highlight-feedback').textContent = '';
+    highlightDialog.showModal();
+};
+$('#highlight-close').onclick = () => {
+    if (!$('#highlight-submit').disabled) highlightDialog.close();
+};
+highlightDialog.addEventListener('cancel', event => {
+    if ($('#highlight-submit').disabled) event.preventDefault();
+});
+bindForm(highlightForm, $('#highlight-error'), async ({ ativo }) => {
+    const result = await api('destaque-profissional', { ativo: ativo === 'true' });
+    renderProfessionalHighlight(result);
+    highlightDialog.close();
+    $('#highlight-feedback').textContent = result.destaque ? 'Destaque ativo! Seu perfil já aparece na seção Em destaque.' : 'Destaque cancelado.';
+});
 authForm.addEventListener('submit', async event => {
     event.preventDefault();
     const button = $('#auth-submit');

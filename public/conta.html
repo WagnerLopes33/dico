@@ -148,8 +148,9 @@
                         <div class="row between"><span class="badge b-or">Destaque</span><span id="professional-highlight-expiry" class="small"></span></div>
                         <h3 id="professional-highlight-title"></h3>
                         <ul><li>No topo da busca da sua região</li><li>Etiqueta “Destaque” no perfil</li><li>As avaliações continuam valendo</li></ul>
-                        <p class="small"><strong>Assinatura de destaque</strong> · valor a definir</p>
-                        <button type="button" class="btn btn-primary" id="highlight-details">Como funciona o destaque</button>
+                        <p class="small" id="highlight-plan">Assinatura mensal demonstrativa · sem cobrança</p>
+                        <button type="button" class="btn btn-primary" id="highlight-action">Assinar destaque</button>
+                        <p class="small" id="highlight-feedback" role="status"></p>
                     </section>
                     <section class="card stack professional-profile-card">
                         <h3>Seu perfil</h3><p class="muted small">É assim que quem reforma vê você.</p>
@@ -182,11 +183,19 @@
         </form>
     </dialog>
     <dialog id="highlight-dialog" aria-labelledby="highlight-dialog-title">
-        <form method="dialog" class="stack">
-            <h2 id="highlight-dialog-title">Como funciona o destaque</h2>
-            <p>Com uma assinatura ativa, seu perfil aparece no topo da busca da sua região quando combina com os filtros da busca.</p>
-            <p class="muted">Pagamentos, ativações e cancelamentos são tratados fora do site.</p>
-            <div><button class="btn btn-primary">Entendi</button></div>
+        <form id="highlight-form" class="stack">
+            <h2 id="highlight-dialog-title"></h2>
+            <p id="highlight-description"></p>
+            <div class="auth-fee" id="highlight-demo-details">
+                <p class="small"><strong>Região:</strong> <span id="highlight-region"></span></p>
+                <p class="small">Demonstração sem cobrança ou renovação automática.</p>
+            </div>
+            <input type="hidden" name="ativo">
+            <p class="hint-err" id="highlight-error" role="alert"></p>
+            <div class="row between">
+                <button type="button" class="btn btn-sec" id="highlight-close">Agora não</button>
+                <button class="btn btn-primary" id="highlight-submit">Confirmar assinatura</button>
+            </div>
         </form>
     </dialog>
     <dialog id="project-dialog" aria-labelledby="dialog-title">

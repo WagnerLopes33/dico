@@ -1929,7 +1929,7 @@ $("#pf-limpar").onclick = () => {
     renderDirectoryResults();
 };
 document.querySelectorAll("[data-info-destaque]").forEach(button => button.onclick = () => {
-    dialogo('<h2>O que é destaque?</h2><p>Profissionais com assinatura ativa aparecem no topo da busca da sua região, com a etiqueta <strong>Destaque</strong>.</p><p>O espaço é pago. Os mesmos filtros continuam valendo e a nota é calculada pelas avaliações recebidas.</p><div class="row"><button class="btn btn-primary" type="button" id="dlg-destaque-fechar">Entendi</button></div>');
+    dialogo('<h2>O que é destaque?</h2><p>Profissionais com destaque ativo aparecem no topo da busca da sua região, com a etiqueta <strong>Destaque</strong>.</p><p>A assinatura é demonstrativa e sem cobrança. Os mesmos filtros continuam valendo e a nota é calculada pelas avaliações recebidas.</p><div class="row"><button class="btn btn-primary" type="button" id="dlg-destaque-fechar">Entendi</button></div>');
     $("#dlg-destaque-fechar").onclick = () => $("#dlg").close();
 });
 
